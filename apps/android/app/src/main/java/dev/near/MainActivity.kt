@@ -19,6 +19,7 @@ class MainActivity: Activity() {
     private var popup: PopupWindow? = null
     private lateinit var status:TextView
     private lateinit var chat:ListView
+    private lateinit var ranges:RangeSelection
     private lateinit var tools:LinearLayout
     private lateinit var compose:LinearLayout
     private lateinit var older:TextView
@@ -85,7 +86,8 @@ class MainActivity: Activity() {
                 }
             }
         }
-        root.addView(chat,LinearLayout.LayoutParams(-1,0,1f))
+        ranges=RangeSelection(chat,adapter)
+        ranges.attach(root)
         rule()
         tools=bar().apply {
             add(pill("转发"){ multi("forward") })
@@ -129,6 +131,7 @@ class MainActivity: Activity() {
             }
         }
         setContentView(root)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerBack()
         native.display={
             dot.background=panel(when {
                 it.optInt("online")>0 -> "#10A47C"
@@ -148,6 +151,56 @@ class MainActivity: Activity() {
             pairing.connect()
         }
     }
+    private var exitUntil = 0L
+    private var exitHint: Toast? = null
+
+    @android.annotation.TargetApi(33)
+    private fun registerBack() {
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+        ) { handleBack() }
+    }
+
+    @Deprecated("Legacy Android back key")
+    override fun onBackPressed() = handleBack()
+
+    private fun resetExit() {
+        exitUntil = 0L
+        exitHint?.cancel()
+        exitHint = null
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) resetExit()
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onPause() {
+        resetExit()
+        super.onPause()
+    }
+
+    private fun handleBack() {
+        if (isFinishing) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val confirmed = now < exitUntil
+        resetExit()
+        when {
+            popup?.isShowing == true -> popup?.dismiss()
+            adapter.selected.isNotEmpty() -> clear()
+            confirmed -> {
+                native.display = null
+                native.shutdown()
+                finishAndRemoveTask()
+            }
+            else -> {
+                exitUntil = now + 2000L
+                exitHint = Toast.makeText(this,"再按一次退出互传",Toast.LENGTH_SHORT)
+                exitHint?.show()
+            }
+        }
+    }
+
     private fun showActions(anchor:View, message:Msg) {
         popup?.dismiss()
         val id=message.getString("id")
@@ -180,8 +233,9 @@ class MainActivity: Activity() {
         for(i in 0 until a.length())adapter.rows.add(a.getJSONObject(i))
         older.visibility=if(m.optBoolean("older"))View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
-        if(prev!=adapter.rows.lastOrNull()?.optString("id"))chat.setSelection(a.length()-1)
-        else if(delta>0)chat.setSelection(first+delta)
+        chat.post { ranges.update() }
+        if(adapter.selected.isEmpty() && prev!=adapter.rows.lastOrNull()?.optString("id"))chat.setSelection(a.length()-1)
+        else if(delta>0 && prev==adapter.rows.lastOrNull()?.optString("id"))chat.setSelection(first+delta)
     }
     private fun toggle(i:Int){
         val id=adapter.rows[i].getString("id")
@@ -189,11 +243,13 @@ class MainActivity: Activity() {
         val show=adapter.selected.isNotEmpty()
         tools.visibility=if(show)View.VISIBLE else View.GONE
         compose.visibility=if(show)View.GONE else View.VISIBLE
+        ranges.update()
         adapter.notifyDataSetChanged()
     }
     private fun chosen()=adapter.rows.filter { adapter.selected.contains(it.getString("id")) }
     private fun clear(){
         adapter.selected.clear();tools.visibility=View.GONE;compose.visibility=View.VISIBLE
+        ranges.update()
         adapter.notifyDataSetChanged()
     }
     private fun multi(op:String){ chosen().forEach { send(op,it.getString("id")) };clear() }

@@ -56,7 +56,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     list->setSpacing(5);
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setContextMenuPolicy(Qt::CustomContextMenu);
-    v->addWidget(list);
+    setupRange(v);
     selection(v);
     h = bar("compose");
     iconButton(button(h, "", [this] { attach(); }), "attach", "选择文件");

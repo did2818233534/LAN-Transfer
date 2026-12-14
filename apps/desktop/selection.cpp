@@ -19,6 +19,7 @@ void Window::selection(QVBoxLayout *layout) {
     toolbar->addStretch();
     auto finish = [this, actions] {
         multi = false;
+        updateRange();
         list->clearSelection();
         actions->hide();
     };
@@ -76,6 +77,7 @@ void Window::selection(QVBoxLayout *layout) {
                 multi = true;
                 row->setSelected(true);
                 actions->show();
+                QTimer::singleShot(0, this, [this] { updateRange(); });
                 break;
             }
         });

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LANTransfer VERSION 0.5.0 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
+project(LANTransfer VERSION 0.5.2 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -50,6 +50,7 @@ if(NEAR_DESKTOP)
         apps/desktop/tray.cpp
         apps/desktop/theme.cpp
         apps/desktop/selection.cpp
+        apps/desktop/range.cpp
         apps/desktop/pairing.cpp
         apps/desktop/runtime.cpp
         apps/desktop/actions.cpp

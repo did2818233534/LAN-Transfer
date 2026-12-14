@@ -44,6 +44,8 @@ void Window::resizeEvent(QResizeEvent *event) {
 }
 
 bool Window::eventFilter(QObject *obj, QEvent *event) {
+    if (obj == list->viewport() && event->type() == QEvent::Resize && multi)
+        QTimer::singleShot(0, this, [this] { updateRange(); });
     if (obj == list->viewport() && event->type() == QEvent::Wheel) {
         auto wheel = static_cast<QWheelEvent *>(event);
         if ((wheel->modifiers() & Qt::ControlModifier) && wheel->angleDelta().y()) {

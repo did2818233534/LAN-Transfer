@@ -49,7 +49,26 @@ class Native private constructor(val app: Context) {
         }
         publish(state)
     }
-    fun submit(cmd: Msg, temp: File? = null) {
+    @Synchronized fun shutdown() {
+        synchronized(Companion) {
+            if (instance !== this) return
+            instance = null
+        }
+        stopping = true
+        worker.post {
+            worker.removeCallbacks(poll)
+            if (handle != 0L) destroy(handle)
+            handle = 0L
+            worker.looper.quitSafely()
+        }
+    }
+
+    private var stopping = false
+    @Synchronized fun submit(cmd: Msg, temp: File? = null) {
+        if (stopping) {
+            temp?.delete()
+            return
+        }
         worker.post {
             try { if (handle != 0L) update(cmd) } finally { temp?.delete() }
         }

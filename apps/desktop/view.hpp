@@ -53,6 +53,9 @@ class Window : public QWidget {
     bool eventFilter(QObject *obj, QEvent *event) override;
     void setZoom(int percent);
     void theme();
+    QWidget *rangeBars[2]{};
+    void setupRange(QVBoxLayout *layout);
+    void updateRange();
     void selection(QVBoxLayout *layout);
     void act(Text op, Obj single = {});
     void submit(Obj j) { runtime.submit(QJsonDocument(j).toJson(QJsonDocument::Compact).toStdString()); }

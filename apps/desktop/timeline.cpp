@@ -155,8 +155,9 @@ void Window::render(Obj s) {
         item->setSelected(selected.contains(id));
     }
     list->doItemsLayout();
-    if (follow && (!rows.isEmpty() && previous != rows.last().toObject()["id"].toString()))
+    if (!multi && follow && (!rows.isEmpty() && previous != rows.last().toObject()["id"].toString()))
         list->scrollToBottom();
     else
         bottom->setValue(qMax(0, scroll + bottom->maximum() - last));
+    updateRange();
 }
