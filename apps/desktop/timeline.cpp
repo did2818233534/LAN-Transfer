@@ -23,6 +23,8 @@ static QString shortName(const QString &text, const QFontMetrics &fm, int width)
 }
 
 void Window::render(Obj s) {
+    if (avatarButton && state["avatar"]!=s["avatar"])
+        avatarButton->setIcon(QIcon(portrait(s["avatar"].toString(),36)));
     state = s;
     auto color = s["online"].toInt() ? "#10a47c" : s["active"].toBool() ? "#d69621" : "#92a0ab";
     indicator->setStyleSheet(themed(Text("background:%1;border-radius:5px;").arg(color)));

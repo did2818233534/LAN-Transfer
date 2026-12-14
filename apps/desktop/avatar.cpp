@@ -1,4 +1,5 @@
-#include "view.hpp"
+#include "panel.hpp"
+#include "controls.hpp"
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmapCache>
@@ -52,27 +53,39 @@ QPixmap Window::portrait(Text key, int side) {
 }
 
 void Window::chooseAvatar() {
-    QDialog dialog(this);
-    dialog.setWindowTitle("我的头像");
-    auto layout=new QVBoxLayout(&dialog);
+    Panel dialog(this,"我的头像",qBound(340,px(360),428));
+    auto layout=dialog.body;
+    auto top=new QHBoxLayout;
+    layout->addLayout(top);
     auto preview=new QLabel;
-    preview->setAlignment(Qt::AlignCenter);
-    auto value=state["avatar"].toString();
-    auto show=[&] { preview->setPixmap(portrait(value,px(84))); };
-    show();
-    layout->addWidget(preview);
+    top->addWidget(preview);
+    top->addStretch();
     auto grid=new QGridLayout;
+    grid->setSpacing(8);
+    QList<QPushButton *> presets;
+    auto value=state["avatar"].toString();
+    auto show=[&] {
+        preview->setPixmap(portrait(value,72));
+        for(int i=0;i<presets.size();++i)
+            presets[i]->setChecked(value==Text::number(i));
+    };
+    dialog.rule();
     layout->addLayout(grid);
     for (int i=0;i<6;i++) {
         auto item=new QPushButton;
         auto key=Text::number(i);
-        item->setIcon(QIcon(portrait(key,px(54))));
-        item->setIconSize({px(54),px(54)});
+        item->setIcon(QIcon(portrait(key,60)));
+        item->setIconSize({60,60});
+        item->setObjectName("tile");
+        item->setFixedSize(74,74);
+        item->setCheckable(true);
+        presets<<item;
         item->setAccessibleName(Text("内置头像 %1").arg(i+1));
-        grid->addWidget(item,i/3,i%3);
+        grid->addWidget(item,i/3,i%3,Qt::AlignCenter);
         connect(item,&QPushButton::clicked,&dialog,[&,key]{ value=key; show(); });
     }
-    button(layout,"选择图片",[&] {
+    show();
+    auto upload=button(top,"选择图片",[&] {
         auto file=QFileDialog::getOpenFileName(&dialog,"选择头像",{},"图片 (*.jpg *.jpeg *.png *.webp *.bmp)");
         if (file.isEmpty()) return;
         QImageReader reader(file);
@@ -90,9 +103,17 @@ void Window::chooseAvatar() {
         value=Text::fromLatin1(buffer.data().toBase64());
         show();
     });
+    upload->setIcon(glyph("photo"));
+    upload->setIconSize({18,18});
+    dialog.rule();
     auto actions=new QHBoxLayout;
     layout->addLayout(actions);
+    actions->addStretch();
     button(actions,"取消",[&]{ dialog.reject(); });
     button(actions,"保存",[&]{ dialog.accept(); })->setObjectName("primary");
+    for(auto b:dialog.findChildren<QPushButton *>()) {
+        b->setAutoDefault(false);
+        b->setCursor(Qt::PointingHandCursor);
+    }
     if (dialog.exec()==QDialog::Accepted) submit({{"op","avatar"},{"value",value}});
 }

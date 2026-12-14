@@ -24,6 +24,23 @@ void Window::theme() {
  QPushButton#icon::menu-indicator {image:none;width:0;}
  QPushButton#send {background:#087e70;}
  QPushButton#send:hover {background:#09695f;}
+ QDialog#panel {background:#ffffff;border:1px solid #9baebc;border-radius:18px;}
+ QDialog#panel QWidget {background:transparent;font-size:%2px;}
+ QDialog#panel QLabel#heading {font-size:19px;font-weight:600;}
+ QDialog#panel QFrame#rule {background:#dbe3ea;}
+ QDialog#panel QFrame#rail {background:#f1f5f8;border-radius:11px;}
+ QDialog#panel QPushButton {border:1px solid #ced9e1;border-radius:9px;padding:8px 12px;}
+ QDialog#panel QPushButton#quiet, QDialog#panel QPushButton#choice,
+ QDialog#panel QPushButton#dismiss {border:none;padding:7px 10px;}
+ QDialog#panel QPushButton#dismiss {font-size:21px;padding:0;color:#607482;}
+ QDialog#panel QPushButton:hover {background:#eaf0f4;}
+ QDialog#panel QPushButton#choice:checked {background:#e4f5ef;color:#086958;font-weight:600;}
+ QDialog#panel QPushButton#primary {background:#087e70;color:white;border:none;padding:9px 24px;}
+ QDialog#panel QPushButton#primary:hover {background:#09695f;}
+ QDialog#panel QPushButton#tile {padding:4px;border:2px solid transparent;border-radius:13px;}
+ QDialog#panel QPushButton#tile:checked {border-color:#23b698;background:#e4f5ef;}
+ QDialog#panel QPushButton:disabled {color:#728391;}
+ QDialog#panel QLineEdit {background:#f6f8fa;}
  QLineEdit {background:#f6f8fa;border:1px solid #ced9e1;padding:10px 14px;border-radius:14px;}
  QLineEdit:focus { border:1px solid #269886; }
  QListWidget { border:none; outline:none; padding:5px 10px; }
@@ -32,7 +49,7 @@ void Window::theme() {
  QMenu::item {background:transparent;padding:9px 22px 9px 32px;border-radius:7px;}
  QMenu::item:selected { background:#dcf1ee; }
  QMenu::separator {height:1px;margin:4px 6px;background:#ced9e1;}
- )").arg(px(15))));
+ )").arg(px(15)).arg(qBound(14,px(14),18))));
 }
 
 

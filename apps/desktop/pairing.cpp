@@ -1,4 +1,4 @@
-#include "view.hpp"
+#include "panel.hpp"
 #ifdef _WIN32
 #include <windows.h>
 #include <wincred.h>
@@ -58,11 +58,9 @@ void Window::startPair(Text code, Text ip) {
 }
 
 void Window::editCode(Text ip, bool unavailable) {
-    QDialog d(this);
     auto profile = settings.value("profile").toString();
-    d.setWindowTitle(profile.isEmpty() ? "设置配对码" : "更换配对码");
-    d.setMinimumWidth(400);
-    auto box = new QVBoxLayout(&d);
+    Panel d(this,profile.isEmpty() ? "设置配对码" : "更换配对码",440);
+    auto box=d.body;
     if (unavailable)
         box->addWidget(new QLabel("无法读取已保存的配对码，请检查系统密钥库"));
     if (state["active"].toBool())
@@ -73,6 +71,7 @@ void Window::editCode(Text ip, bool unavailable) {
     input->setEchoMode(QLineEdit::Password);
     input->setPlaceholderText("各设备输入相同配对码（8–128 字节）");
     box->addWidget(input);
+    input->setFocus();
     auto error = new QLabel;
     error->setStyleSheet(themed("color:#ad382e;font-size:13px"));
     error->hide();

@@ -35,6 +35,8 @@ class Window : public QWidget {
     QSettings settings;
     QPixmap portrait(Text key, int side);
     void chooseAvatar();
+    QPointer<QPushButton> avatarButton;
+    void preferences();
     void setupTray(QHBoxLayout *bar);
     void closeEvent(QCloseEvent *event) override;
     QLabel *indicator = new QLabel;
