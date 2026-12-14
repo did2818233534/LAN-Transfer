@@ -22,10 +22,11 @@ fun Activity.openAttachment(message: JSONObject) {
         Uri.Builder().scheme("content").authority("$packageName.files")
             .appendPath(message.getString("id")).appendPath(name).build()
     }
+    contentResolver.openFileDescriptor(uri, "r")?.close() ?: error("文件不可读")
     val view = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, mime(name) ?: contentResolver.getType(uri) ?: "*/*")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = ClipData.newRawUri(name, uri)
+        clipData = ClipData.newUri(contentResolver, name, uri)
     }
     startActivity(Intent.createChooser(view, "选择打开方式"))
 }
@@ -34,11 +35,15 @@ fun Activity.openAttachment(message: JSONObject) {
 class DownloadProvider : ContentProvider() {
     override fun onCreate() = true
     private fun resolve(uri: Uri): File {
+        val app = requireNotNull(context)
+        if (uri.scheme != "content" || uri.authority != app.packageName + ".files")
+            throw FileNotFoundException("Invalid file authority")
         val parts = uri.pathSegments
         if (parts.size != 2 || !parts[0].matches(Regex("[0-9a-f]{32}")))
             throw FileNotFoundException()
-        val file = File(context!!.filesDir, "download/" + parts[0])
-        if (!file.isFile || file.canonicalFile != file.absoluteFile) throw FileNotFoundException()
+        val root = File(app.filesDir, "download").canonicalFile
+        val file = File(root, parts[0])
+        if (!file.isFile || file.canonicalFile != file) throw FileNotFoundException("File unavailable")
         return file
     }
     override fun getType(uri: Uri) = mime(uri.lastPathSegment.orEmpty()) ?: "application/octet-stream"
@@ -49,12 +54,15 @@ class DownloadProvider : ContentProvider() {
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
                        selectionArgs: Array<out String>?, sortOrder: String?): MatrixCursor {
         val file = resolve(uri)
-        val supported = listOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        val columns = projection?.filter { it in supported } ?: supported
-        return MatrixCursor(columns.toTypedArray()).apply {
+        val columns = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        return MatrixCursor(columns).apply {
             val row = newRow()
-            for (column in columns)
-                row.add(if (column == OpenableColumns.SIZE) file.length() else uri.lastPathSegment)
+            for (column in columns) row.add(when (column) {
+                OpenableColumns.SIZE -> file.length()
+                OpenableColumns.DISPLAY_NAME -> uri.lastPathSegment
+                "mime_type" -> getType(uri)
+                else -> null
+            })
         }
     }
     override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()

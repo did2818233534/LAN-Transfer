@@ -4,7 +4,7 @@ Runtime::Runtime(S root)
     : worker([this, root] {
           try {
               Engine engine(fs::u8path(root));
-              bool active = false;
+              int delay = 25;
               while (!done) {
                   S input;
                   {
@@ -16,11 +16,11 @@ Runtime::Runtime(S root)
                   }
                   auto r = engine.call(input.empty() ? J() : J::parse(input));
                   if (!r.is_null()) {
-                      active = r.value("active", false);
+                      delay = r.value("online", 0) > 0 ? 2 : 25;
                       std::lock_guard guard(lock);
                       result = r.dump(-1, ' ', false, J::error_handler_t::replace);
                   }
-                  std::this_thread::sleep_for(std::chrono::milliseconds(active ? 2 : 25));
+                  std::this_thread::sleep_for(std::chrono::milliseconds(delay));
               }
           } catch (std::exception &e) {
               std::lock_guard guard(lock);

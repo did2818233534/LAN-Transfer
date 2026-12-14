@@ -27,6 +27,10 @@ int main() {
         x.start("", "test-pass", a, 43721);
         x.nonce = S(32, i == 1 ? 'f' : '0');
         check(!x.acceptPeer(a) && !x.acceptPeer(a) && x.peer.empty(), "self");
+        check(x.nextProbe - Clock::now() <= std::chrono::seconds(1), "initial fast discovery");
+        x.fastUntil = x.nextProbe = Clock::time_point{};
+        check(!x.acceptPeer(a) && x.nextProbe - Clock::now() > std::chrono::seconds(9), "idle cadence");
+        x.nextProbe = Clock::time_point{};
         y.start("", i == 2 ? "mismatch" : "test-pass", b, 43721);
         y.nonce = S(32, 'a');
         auto first = std::async(std::launch::async, [&] { return drive(x, a); });

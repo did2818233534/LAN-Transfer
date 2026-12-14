@@ -68,6 +68,7 @@ void Link::start(S ip, S password, const Identity &self, int port) {
             mode(discovery, true);
             nonce = uid();
             dynamicTargets = targets.empty();
+            fastUntil = Clock::now() + std::chrono::seconds(15);
         }
     } else {
         check(inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) == 1 && local(addr.sin_addr),
@@ -144,7 +145,7 @@ bool Link::discover(const Identity &self, Link *result) {
         }
         std::erase_if(backoff, [now](auto &entry) { return entry.second <= now; });
         for (auto ip : targets) probe(ip);
-        nextProbe = now + std::chrono::milliseconds(1100);
+        nextProbe = now + std::chrono::seconds(now < fastUntil ? 1 : 10);
     }
     for (int i = 0; i < 12; ++i) {
         sockaddr_in from{};

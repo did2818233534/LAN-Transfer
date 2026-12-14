@@ -13,7 +13,7 @@ class Native private constructor(val app: Context) {
     private external fun step(handle: Long, request: ByteArray?): ByteArray?
     private external fun destroy(handle: Long)
     private var handle = 0L
-    private var active = false
+    private var delay = 180L
     var startupHandled = false
     var display: ((Msg) -> Unit)? = null
     var last: Msg? = null
@@ -21,7 +21,7 @@ class Native private constructor(val app: Context) {
         override fun run() {
             if (handle == 0L) return
             update(null)
-            worker.postDelayed(this, if (active) 3L else 180L)
+            worker.postDelayed(this, delay)
         }
     }
     init {
@@ -42,7 +42,11 @@ class Native private constructor(val app: Context) {
     private fun update(cmd: Msg?) {
         val result = step(handle, cmd?.toString()?.toByteArray()) ?: return
         val state = Msg(String(result, Charsets.UTF_8))
-        active = state.optBoolean("active")
+        delay = when {
+            state.optInt("online") > 0 -> 3L
+            state.optBoolean("active") -> 50L
+            else -> 180L
+        }
         publish(state)
     }
     fun submit(cmd: Msg, temp: File? = null) {

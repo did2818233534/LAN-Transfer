@@ -21,7 +21,7 @@ struct Link {
     size_t cursor = 0;
     S nonce, warning;
     std::set<S> connectedTokens;
-    Clock::time_point nextProbe{}, refreshAt{};
+    Clock::time_point nextProbe{}, refreshAt{}, fastUntil{};
     bool dynamicTargets = false;
     std::map<uint32_t, Clock::time_point> backoff;
     S address() const;
