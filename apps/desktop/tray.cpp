@@ -29,11 +29,11 @@ void Window::setupTray(QHBoxLayout *bar) {
     preferences->setMenu(options);
     bar->addWidget(preferences);
     auto menu = new QMenu(this);
-    menu->addAction("打开近传", this, &Window::restore);
+    menu->addAction("打开互传", this, &Window::restore);
     menu->addSeparator();
-    menu->addAction("退出近传", qApp, &QApplication::quit);
+    menu->addAction("退出互传", qApp, &QApplication::quit);
     auto tray = new QSystemTrayIcon(windowIcon(), this);
-    tray->setToolTip("近传");
+    tray->setToolTip("互传");
     tray->setContextMenu(menu);
     connect(tray, &QSystemTrayIcon::activated, this, [this](auto reason) {
         if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)

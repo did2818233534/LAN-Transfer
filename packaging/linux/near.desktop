@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Near
-Name[zh_CN]=近传
+Name=互传
+Name[zh_CN]=互传
 Comment=Local network chat and file transfer
 Exec=/usr/bin/near-chat
 Icon=near-chat

@@ -1,6 +1,6 @@
 #include "view.hpp"
 Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/desktop.ini", QSettings::IniFormat) {
-    setWindowTitle("近传");
+    setWindowTitle("互传");
     resize(680, 780);
     setMinimumSize(520, 480);
     setStyleSheet(R"(
@@ -113,7 +113,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationName("Near");
     app.setDesktopFileName("near");
-    app.setApplicationDisplayName("近传");
+    app.setApplicationDisplayName("互传");
     app.setWindowIcon(QIcon(":/packaging/linux/near-chat.svg"));
     Text root = qEnvironmentVariable("NEAR_HOME",
                                      QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
@@ -126,7 +126,7 @@ int main(int argc, char **argv) {
         client.connectToServer(name);
         if (client.waitForConnected(500))
             return 0;
-        QMessageBox::warning(nullptr, "近传", "已有实例或目录不可写");
+        QMessageBox::warning(nullptr, "互传", "已有实例或目录不可写");
         return 1;
     }
     Window w(root);

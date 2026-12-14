@@ -59,7 +59,7 @@ class MainActivity: Activity() {
                     this@MainActivity.adapter.selected.isNotEmpty() -> toggle(i)
                     m.has("progress") -> send("cancel",m.getString("id"))
                     m.optString("name").isEmpty() -> {
-                        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("近传",m.optString("text")))
+                        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("互传",m.optString("text")))
                         toast("文本已复制")
                     }
                     !m.has("source") -> send("get",m.getString("id"))
