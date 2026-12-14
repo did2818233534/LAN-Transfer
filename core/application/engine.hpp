@@ -28,6 +28,8 @@ class Engine {
         std::map<S, std::unique_ptr<Transfer>> down, up;
         int64_t cursor = 0;
         bool more = true;
+        Clock::time_point hintWindow{};
+        int hints = 0;
         Clock::time_point progress{}, activity = Clock::now(), lastPing = activity;
         void send(J j) { link->queue(j.dump()); }
     };

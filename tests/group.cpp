@@ -9,11 +9,12 @@ int main() {
     const S payload(790000, 'z');
     std::ofstream(root / "sample", std::ios::binary) << payload;
     std::vector<uint32_t> ips{htonl(0x7f000011), htonl(0x7f000012), htonl(0x7f000013)};
-    std::atomic<int> ready = 0, received = 0, texts = 0;
+    std::atomic<int> initial = 0, ready = 0, received = 0, texts = 0;
     auto run = [&](int index) {
         auto home = root / std::to_string(index);
-        Engine engine(home, {}, 43721, ips[index], ips);
-        J ui;
+        // B and C can only discover A. They must learn about one another through A.
+        Engine engine(home, {}, 43721, ips[index], {ips[0]});
+        J ui = J::object();
         auto step = [&](J cmd = nullptr) {
             auto result = engine.call(cmd);
             if (!result.is_null()) ui = result;
@@ -26,7 +27,13 @@ int main() {
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
         };
+        if (index == 2)
+            until([&] { return initial == 2; });
         step({{"op","pair"},{"password","group-test"}});
+        if (index != 2) {
+            until([&] { return ui.value("online",0) == 1; });
+            ++initial;
+        }
         until([&] { return ui.value("online",0) == 2; });
         ++ready;
         until([&] { return ready == 3; });

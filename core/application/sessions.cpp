@@ -11,6 +11,16 @@ void Engine::joined(std::unique_ptr<Link> link) {
     if (!inserted) return;
     if (listener && !link->nonce.empty()) listener->connectedTokens.insert(link->nonce);
     it->second.link = std::move(link);
+    // Ping extensions are ignored by older clients. Only share addresses observed
+    // directly on authenticated sockets. Each side then proves its own code.
+    auto &fresh = it->second;
+    for (auto &[id, other] : sessions) {
+        if (&other == &fresh) continue;
+        if (other.link->out.size() < 4194304)
+            other.send({{"op","ping"},{"hint",fresh.link->address()}});
+        if (fresh.link->out.size() < 4194304)
+            fresh.send({{"op","ping"},{"hint",other.link->address()}});
+    }
     online();
 }
 void Engine::pump() {
@@ -26,20 +36,15 @@ void Engine::pump() {
         }
     }
     if (!listener) return;
-    // Continue discovering late joiners while any authenticated channel is live.
-    if (!sessions.empty()) listener->deadline = Clock::now() + std::chrono::seconds(90);
     auto candidate = std::make_unique<Link>();
-    try {
-        if (listener->acceptPeer(identity, candidate.get())) {
-            joined(std::move(candidate));
-        } else if (!listener->warning.empty() && sessions.empty()) {
-            status = std::exchange(listener->warning, S{});
+    if (listener->acceptPeer(identity, candidate.get())) {
+        joined(std::move(candidate));
+    } else if (!listener->warning.empty()) {
+        if (sessions.empty()) {
+            status = listener->warning;
             dirty = true;
         }
-    } catch (...) {
-        if (sessions.empty()) throw;
-        listener->failures = 0;
-        listener->retryAfter = Clock::now() + std::chrono::seconds(3);
+        listener->warning.clear();
     }
 }
 void Engine::poll(Session &s) {
@@ -79,8 +84,20 @@ void Engine::process(Session &s, const S &data) {
         return chunk(s, data);
     J j = J::parse(data);
     S op = str(j, "op"), id = str(j, "id");
-    if (op == "ping")
+    if (op == "ping") {
+        if (listener && j.contains("hint") && j["hint"].is_string()) {
+            auto now = Clock::now();
+            if (now >= s.hintWindow) {
+                s.hintWindow = now + std::chrono::seconds(5);
+                s.hints = 0;
+            }
+            if (s.hints < 32) {
+                ++s.hints;
+                listener->hint(str(j,"hint"));
+            }
+        }
         return;
+    }
     if (op == "get")
         return upload(s, j);
     if (op == "done" || op == "fail" || op == "cancel")

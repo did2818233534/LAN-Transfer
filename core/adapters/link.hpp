@@ -1,6 +1,7 @@
 #pragma once
 #include "auth.hpp"
 #include <set>
+#include <map>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -20,8 +21,12 @@ struct Link {
     size_t cursor = 0;
     S nonce, warning;
     std::set<S> connectedTokens;
-    Clock::time_point nextProbe{}, deadline{}, retryAfter{};
-    unsigned failures = 0;
+    Clock::time_point nextProbe{}, refreshAt{};
+    bool dynamicTargets = false;
+    std::map<uint32_t, Clock::time_point> backoff;
+    S address() const;
+    void probe(uint32_t ip);
+    void hint(const S &ip);
     std::vector<uint32_t> targets;
     uint32_t bindIp = INADDR_ANY;
     void dial(sockaddr_in addr, const Identity &self);

@@ -67,9 +67,7 @@ void Link::start(S ip, S password, const Identity &self, int port) {
                   "无法打开自动发现端口 43722");
             mode(discovery, true);
             nonce = uid();
-            if (targets.empty())
-                targets = destinations();
-            deadline = Clock::now() + std::chrono::seconds(90);
+            dynamicTargets = targets.empty();
         }
     } else {
         check(inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) == 1 && local(addr.sin_addr),
@@ -110,17 +108,42 @@ using AddrLen = int;
 using AddrLen = socklen_t;
 #endif
 
+S Link::address() const {
+    sockaddr_in remote{};
+    AddrLen n = sizeof remote;
+    char ip[INET_ADDRSTRLEN]{};
+    if (getpeername(fd, (sockaddr *)&remote, &n) || !local(remote.sin_addr) ||
+        !inet_ntop(AF_INET, &remote.sin_addr, ip, sizeof ip))
+        return {};
+    return ip;
+}
+void Link::probe(uint32_t ip) {
+    sockaddr_in dest{};
+    dest.sin_family = AF_INET;
+    dest.sin_port = htons(43722);
+    dest.sin_addr.s_addr = ip;
+    S packet = "Near2?" + nonce;
+    sendto(discovery, packet.data(), packet.size(), 0, (sockaddr *)&dest, sizeof dest);
+}
+void Link::hint(const S &ip) {
+    in_addr addr{};
+    if (discovery == Fd(-1) || ip.size() >= INET_ADDRSTRLEN ||
+        inet_pton(AF_INET, ip.c_str(), &addr) != 1 || !local(addr))
+        return;
+    if ((ntohl(addr.s_addr) >> 24) == 127 && (ntohl(bindIp) >> 24) != 127)
+        return;
+    // Treat a hint as a reason to send a discovery packet, never as authentication.
+    probe(addr.s_addr);
+}
 bool Link::discover(const Identity &self, Link *result) {
     auto now = Clock::now();
     if (now >= nextProbe) {
-        S packet = "Near2?" + nonce;
-        sockaddr_in dest{};
-        dest.sin_family = AF_INET;
-        dest.sin_port = htons(43722);
-        for (auto ip : targets) {
-            dest.sin_addr.s_addr = ip;
-            sendto(discovery, packet.data(), packet.size(), 0, (sockaddr *)&dest, sizeof dest);
+        if (dynamicTargets && now >= refreshAt) {
+            targets = destinations();
+            refreshAt = now + std::chrono::seconds(5);
         }
+        std::erase_if(backoff, [now](auto &entry) { return entry.second <= now; });
+        for (auto ip : targets) probe(ip);
         nextProbe = now + std::chrono::milliseconds(1100);
     }
     for (int i = 0; i < 12; ++i) {
@@ -141,7 +164,7 @@ bool Link::discover(const Identity &self, Link *result) {
             sendto(discovery, reply.data(), reply.size(), 0, (sockaddr *)&from, n);
         } else if (memcmp(data, "Near2!", 6) != 0)
             continue;
-        if (nonce > token || connectedTokens.contains(token))
+        if (nonce > token || connectedTokens.contains(token) || backoff.contains(from.sin_addr.s_addr))
             continue;
         Link candidate;
         candidate.pass = pass;
@@ -155,10 +178,14 @@ bool Link::discover(const Identity &self, Link *result) {
             check(bind(candidate.fd, (sockaddr *)&src, sizeof src) == 0);
         }
         from.sin_port = htons(43721);
-        candidate.dial(from, self);
+        try {
+            candidate.dial(from, self);
+        } catch (...) {
+            backoff[from.sin_addr.s_addr] = Clock::now() + std::chrono::seconds(3);
+            throw;
+        }
         if (result) result->nonce = token;
         (result ? result : this)->adopt(candidate);
-        failures = 0;
         return true;
     }
     return false;
@@ -167,10 +194,6 @@ bool Link::acceptPeer(const Identity &self, Link *result) {
     if (!waiting)
         return false;
     bool automatic = discovery != Fd(-1);
-    if (automatic && Clock::now() >= deadline)
-        throw std::runtime_error("自动配对超时，请检查热点和密码");
-    if (Clock::now() < retryAfter)
-        return false;
     try {
         sockaddr_in addr{};
         AddrLen n = sizeof addr;
@@ -178,18 +201,21 @@ bool Link::acceptPeer(const Identity &self, Link *result) {
         candidate.fd = accept(fd, (sockaddr *)&addr, &n);
         if (candidate.fd == Fd(-1))
             return automatic && discover(self, result);
-        if (!local(addr.sin_addr))
+        if (!local(addr.sin_addr) || backoff.contains(addr.sin_addr.s_addr))
             return false;
         candidate.pass = pass;
-        candidate.handshake(true, self);
+        try {
+            candidate.handshake(true, self);
+        } catch (...) {
+            backoff[addr.sin_addr.s_addr] = Clock::now() + std::chrono::seconds(3);
+            throw;
+        }
         (result ? result : this)->adopt(candidate);
-        failures = 0;
         return true;
     } catch (const std::exception &e) {
-        if (!automatic || ++failures >= 4)
+        if (!automatic)
             throw;
         warning = S(e.what()) + " · 继续查找";
-        retryAfter = Clock::now() + std::chrono::seconds(3);
         return false;
     }
 }
