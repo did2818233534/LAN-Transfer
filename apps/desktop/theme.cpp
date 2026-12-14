@@ -1,10 +1,15 @@
+#include "controls.hpp"
 #include <QResizeEvent>
 #include <QWheelEvent>
 #include "view.hpp"
 void Window::theme() {
-    setStyleSheet(Text(R"(
+    for (auto b : findChildren<QPushButton *>()) {
+        auto name = b->property("glyph").toString();
+        if (!name.isEmpty()) b->setIcon(glyph(name));
+    }
+    setStyleSheet(themed(Text(R"(
  QWidget { font-size:%1px;color:#203943;background:#f1f5f8; }
- QFrame#header, QFrame#compose {background:white; border:0 solid #dbe3ea;}
+ QFrame#header, QFrame#compose {background:#ffffff; border:0 solid #dbe3ea;}
  QFrame#header {border-bottom-width:1px;}
  QFrame#compose {border-top-width:1px;}
  QLabel#status {font-weight:600;color:#203943;background:transparent;}
@@ -27,7 +32,7 @@ void Window::theme() {
  QMenu::item {background:transparent;padding:9px 22px 9px 32px;border-radius:7px;}
  QMenu::item:selected { background:#dcf1ee; }
  QMenu::separator {height:1px;margin:4px 6px;background:#ced9e1;}
- )").arg(px(15)));
+ )").arg(px(15))));
 }
 
 

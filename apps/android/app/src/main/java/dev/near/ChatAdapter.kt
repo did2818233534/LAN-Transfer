@@ -13,12 +13,12 @@ import org.json.JSONObject as Msg
 fun Context.dp(n:Int) = (resources.displayMetrics.density*n).toInt()
 fun Context.panel(color:String,radius:Int=14) = GradientDrawable().also {
     it.cornerRadius = dp(radius).toFloat()
-    it.setColor(Color.parseColor(color))
+    it.setColor(tone(color))
 }
 fun Context.label(s:String,sp:Int=15,c:String="#203943") = TextView(this).apply {
     text = s
     textSize = sp.toFloat()
-    setTextColor(Color.parseColor(c))
+    setTextColor(if(c=="#FFFFFF") Color.WHITE else tone(c))
 }
 fun Context.pill(s:String,click:()->Unit) = label(s,14,"#FFFFFF").apply {
     gravity=Gravity.CENTER
@@ -62,7 +62,7 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
         val bubble=LinearLayout(ctx).apply {
             gravity=Gravity.CENTER_VERTICAL
             background=panel(if(mine && name.isEmpty())"#D7F5EB" else "#FFFFFF",12).apply {
-                setStroke(dp(if(chosen) 2 else 1),Color.parseColor(
+                setStroke(dp(if(chosen) 2 else 1),tone(
                     if(chosen)"#16896F" else if(mine && name.isEmpty())"#A7DECB" else "#CED9E1"))
             }
             setPadding(dp(10),dp(9),dp(10),dp(9))

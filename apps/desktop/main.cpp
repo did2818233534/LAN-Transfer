@@ -7,7 +7,14 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     resize(680, 780);
     setMinimumSize(520, 480);
     zoom = qBound(80, settings.value("zoom", 100).toInt(), 150);
+    qApp->setProperty("appearance", settings.value("appearance","auto"));
     theme();
+    connect(qApp, &QApplication::paletteChanged, this, [this] {
+        if (settings.value("appearance","auto") == "auto") {
+            theme();
+            if (!state.isEmpty()) render(state);
+        }
+    });
     resizeDelay.setSingleShot(true);
     connect(&resizeDelay, &QTimer::timeout, this, [this] {
         if (!state.isEmpty()) render(state);
@@ -59,7 +66,12 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     setupRange(v);
     selection(v);
     h = bar("compose");
-    iconButton(button(h, "", [this] { attach(); }), "attach", "选择文件");
+    auto add = button(h, "", [] {});
+    iconButton(add, "attach", "添加附件");
+    auto picker = new QMenu(add);
+    picker->addAction(glyph("photo"), "图片", this, [this] { attach(true); });
+    picker->addAction(glyph("folder"), "文件", this, [this] { attach(false); });
+    add->setMenu(picker);
     input->setMaxLength(65536);
     input->setPlaceholderText("输入消息");
     h->addWidget(input, 1);

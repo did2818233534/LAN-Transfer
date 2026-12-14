@@ -1,5 +1,6 @@
 #pragma once
 #include <QBuffer>
+#include "appearance.hpp"
 #include <QImageReader>
 #include <QIcon>
 #include <QPushButton>
@@ -29,7 +30,9 @@ class ControlIcon final : public QIconEngine {
         p->drawPixmap(rect, pixmap(rect.size()*p->device()->devicePixelRatioF(),QIcon::Normal,QIcon::Off));
     }
     QPixmap pixmap(const QSize &size, QIcon::Mode, QIcon::State) override {
-        QBuffer buffer(&svg);
+        auto data = svg;
+        if (darkMode()) data.replace("#284450","#dae5ed").replace("#C43D46","#ff929b");
+        QBuffer buffer(&data);
         buffer.open(QIODevice::ReadOnly);
         QImageReader reader(&buffer, "svg");
         reader.setScaledSize(size);
@@ -38,6 +41,7 @@ class ControlIcon final : public QIconEngine {
 };
 inline QIcon glyph(const QString &name) { return QIcon(new ControlIcon(name)); }
 inline void iconButton(QPushButton *button, QString icon, QString description) {
+    button->setProperty("glyph",icon);
     button->setIcon(glyph(icon));
     button->setIconSize({22,22});
     button->setFixedSize(42,42);

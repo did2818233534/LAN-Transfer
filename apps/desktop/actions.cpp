@@ -1,7 +1,10 @@
 #include "view.hpp"
 #include <QNetworkDatagram>
-void Window::attach() {
-    for (auto file : QFileDialog::getOpenFileNames(this, "选择文件")) {
+void Window::attach(bool images) {
+    QStringList patterns;
+    for (auto format : QImageReader::supportedImageFormats()) patterns << "*." + Text::fromLatin1(format);
+    auto filter = images ? "图片 (" + patterns.join(" ") + ")" : Text();
+    for (auto file : QFileDialog::getOpenFileNames(this, images ? "选择图片" : "选择文件", {}, filter)) {
         QFileInfo f(file);
         Obj m{{"op", "post"}, {"name", f.fileName()}, {"source", f.absoluteFilePath()}, {"size", f.size()}};
         QImageReader r(file);

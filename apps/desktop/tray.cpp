@@ -24,6 +24,20 @@ void Window::setupTray(QHBoxLayout *bar) {
         if (!ip.isEmpty()) pair(ip);
     });
     connect(options, &QMenu::aboutToShow, this, [this, manual] { manual->setEnabled(!state["active"].toBool()); });
+    auto appearance = options->addMenu("外观");
+    auto modes = new QActionGroup(appearance);
+    for (Text mode : {"auto","light","dark"}) {
+        auto item = appearance->addAction(mode=="auto" ? "跟随系统" : mode=="dark" ? "深色" : "浅色");
+        modes->addAction(item);
+        item->setCheckable(true);
+        item->setChecked(settings.value("appearance","auto").toString()==mode);
+        connect(item, &QAction::triggered, this, [this,mode] {
+            settings.setValue("appearance",mode);
+            qApp->setProperty("appearance",mode);
+            theme();
+            if (!state.isEmpty()) render(state);
+        });
+    }
     auto scale = options->addMenu("界面缩放");
     scale->addAction("放大    Ctrl++", this, [this] { setZoom(zoom + 10); });
     scale->addAction("缩小    Ctrl+-", this, [this] { setZoom(zoom - 10); });

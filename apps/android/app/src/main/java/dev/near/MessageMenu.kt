@@ -14,6 +14,7 @@ fun Context.control(name:String, title:String, action:(View)->Unit) = ImageButto
     val fill = if(name=="send") "#087E70" else "#FFFFFF"
     background = RippleDrawable(ColorStateList.valueOf(0x242B8279),panel(fill,14),null)
     setImageResource(resources.getIdentifier("ic_$name","drawable",packageName))
+    if(name!="send") setColorFilter(tone("#284450"))
     scaleType=ImageView.ScaleType.CENTER_INSIDE
     setPadding(dp(11),dp(11),dp(11),dp(11))
     minimumWidth=dp(46)
@@ -46,7 +47,7 @@ fun Activity.messageMenu(anchor:View, message:JSONObject, onAction:(String)->Uni
         setPadding(dp(5),dp(6),dp(5),dp(6))
     }
     val popup=PopupWindow(content,width,ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
-        setBackgroundDrawable(panel("#FFFFFF",16).apply { setStroke(1,Color.parseColor("#CAD6DE")) })
+        setBackgroundDrawable(panel("#FFFFFF",16).apply { setStroke(1,tone("#CAD6DE")) })
         elevation=dp(8).toFloat()
         isOutsideTouchable=true
         inputMethodMode=PopupWindow.INPUT_METHOD_NOT_NEEDED
@@ -56,6 +57,7 @@ fun Activity.messageMenu(anchor:View, message:JSONObject, onAction:(String)->Uni
             gravity=Gravity.CENTER
             setPadding(0,dp(9),0,dp(9))
             val icon=getDrawable(resources.getIdentifier("ic_$op","drawable",packageName))!!
+            icon.mutate().setTint(tone(if(op=="delete") "#C43D46" else "#284450"))
             icon.setBounds(0,0,dp(22),dp(22))
             setCompoundDrawables(null,icon,null,null)
             compoundDrawablePadding=dp(6)

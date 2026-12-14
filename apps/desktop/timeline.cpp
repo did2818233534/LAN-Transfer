@@ -24,7 +24,7 @@ static QString shortName(const QString &text, const QFontMetrics &fm, int width)
 void Window::render(Obj s) {
     state = s;
     auto color = s["online"].toInt() ? "#10a47c" : s["active"].toBool() ? "#d69621" : "#92a0ab";
-    indicator->setStyleSheet(Text("background:%1;border-radius:5px;").arg(color));
+    indicator->setStyleSheet(themed(Text("background:%1;border-radius:5px;").arg(color)));
     info->setText(s["status"].toString());
     pairButton->setText(!s["active"].toBool() ? "配对" : s["peer"].toString().isEmpty() ? "取消" : "断开");
     older->setVisible(s["older"].toBool());
@@ -55,10 +55,10 @@ void Window::render(Obj s) {
         auto color = outgoingText ? "#d7f5eb" : "#ffffff";
         bubble->setObjectName("bubble");
 
-        bubble->setStyleSheet(Text("QWidget#bubble {background:%1;border:1px solid %2;border-radius:12px;}"
+        bubble->setStyleSheet(themed(Text("QWidget#bubble {background:%1;border:1px solid %2;border-radius:12px;}"
                                    "QWidget#bubble[chosen=true] {border:2px solid #23b698;}"
                                    "QLabel {background:transparent;}")
-                                   .arg(color, outgoingText ? "#a7decb" : "#ced9e1"));
+                                   .arg(color, outgoingText ? "#a7decb" : "#ced9e1")));
         auto card = new QHBoxLayout(bubble);
         card->setContentsMargins(px(10), px(9), px(10), px(9));
         card->setSpacing(px(10));
@@ -71,7 +71,7 @@ void Window::render(Obj s) {
             l->setTextFormat(Qt::PlainText);
             l->setWordWrap(true);
             l->setMaximumWidth(qMin(520, int(width() * 0.53)));
-            l->setStyleSheet(Text("color:%1;font-size:%2px").arg(ink).arg(px(size)));
+            l->setStyleSheet(themed(Text("color:%1;font-size:%2px").arg(ink).arg(px(size))));
             details->addWidget(l);
             return l;
         };
@@ -148,7 +148,7 @@ void Window::render(Obj s) {
         h->addWidget(bubble);
         if (!mine)
             h->addStretch();
-        line->setStyleSheet("background:transparent");
+        line->setStyleSheet(themed("background:transparent"));
 
         item->setSizeHint(line->sizeHint());
         list->setItemWidget(item, line);

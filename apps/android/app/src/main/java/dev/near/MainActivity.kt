@@ -21,6 +21,7 @@ class MainActivity: Activity() {
     private lateinit var chat:ListView
     private lateinit var ranges:RangeSelection
     private lateinit var tools:LinearLayout
+    private lateinit var attachments:AttachmentPanel
     private lateinit var compose:LinearLayout
     private lateinit var older:TextView
     private var exports=listOf<Msg>()
@@ -28,14 +29,15 @@ class MainActivity: Activity() {
     private fun send(op:String,id:String="") = native.submit(Msg().put("op",op).put("id",id))
     private fun bar()=LinearLayout(this).apply {
         gravity=Gravity.CENTER_VERTICAL
-        setBackgroundColor(Color.WHITE)
+        setBackgroundColor(tone("#FFFFFF"))
         setPadding(dp(10),dp(8),dp(10),dp(8))
     }
     override fun onCreate(state:Bundle?) {
+        if (darkMode) setTheme(android.R.style.Theme_Material_NoActionBar)
         super.onCreate(state)
         val root=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F1F5F8"))
+            setBackgroundColor(tone("#F1F5F8"))
             setOnApplyWindowInsetsListener { v,w ->
                 v.setPadding(maxOf(v.paddingLeft,w.systemWindowInsetLeft),w.systemWindowInsetTop,maxOf(v.paddingRight,w.systemWindowInsetRight),w.systemWindowInsetBottom);w
             }
@@ -46,7 +48,7 @@ class MainActivity: Activity() {
             if(native.last?.optBoolean("active")==true) send("stop") else pairing.connect()
         }
         connect.background=panel("#E4F5EF",12)
-        connect.setTextColor(Color.parseColor("#086958"))
+        connect.setTextColor(tone("#086958"))
         root.addView(bar().apply {
             setPadding(dp(18),dp(8),dp(8),dp(8))
             addView(dot,LinearLayout.LayoutParams(dp(10),dp(10)))
@@ -55,7 +57,7 @@ class MainActivity: Activity() {
             add(control("settings","设置") { pairing.menu(it) },gap=6)
         })
         fun rule() = root.addView(View(this).apply {
-            setBackgroundColor(Color.parseColor("#DBE3EA"))
+            setBackgroundColor(tone("#DBE3EA"))
         },LinearLayout.LayoutParams(-1,dp(1)))
         rule()
         older=label("查看更早的消息",13).apply {
@@ -98,22 +100,17 @@ class MainActivity: Activity() {
         }
         root.addView(tools)
         val text=EditText(this).apply {
-            setTextColor(Color.parseColor("#203943"))
-            setHintTextColor(Color.parseColor("#728391"))
+            setTextColor(tone("#203943"))
+            setHintTextColor(tone("#728391"))
             hint="输入消息"
             textSize=16f
             minHeight=dp(44)
             maxLines=5
-            background=panel("#F6F8FA").apply { setStroke(dp(1),Color.parseColor("#CED9E1")) }
+            background=panel("#F6F8FA").apply { setStroke(dp(1),tone("#CED9E1")) }
             setPadding(dp(12),dp(8),dp(12),dp(8))
         }
         compose=bar().apply {
-            add(control("attach","选择文件"){ startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                type="*/*";addCategory(Intent.CATEGORY_OPENABLE)
-                putExtra(Intent.EXTRA_LOCAL_ONLY,true)
-                putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            },1) })
+            add(control("attach","添加附件") { attachments.toggle() })
             add(text,1f,8)
             add(control("send","发送"){
                 val s=text.text.toString()
@@ -123,6 +120,16 @@ class MainActivity: Activity() {
             },gap=8)
         }
         root.addView(compose)
+        attachments=AttachmentPanel(this)
+        root.addView(attachments)
+        text.setOnTouchListener { _,event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) attachments.close()
+            false
+        }
+        chat.setOnTouchListener { _,event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) attachments.close()
+            false
+        }
         root.addOnLayoutChangeListener { view,l,_,r,_,oldL,_,oldR,_ ->
             if (r-l != oldR-oldL) {
                 val inset = maxOf(0, (r-l-dp(920))/2)
@@ -187,6 +194,7 @@ class MainActivity: Activity() {
         resetExit()
         when {
             popup?.isShowing == true -> popup?.dismiss()
+            attachments.visibility == View.VISIBLE -> attachments.close()
             adapter.selected.isNotEmpty() -> clear()
             confirmed -> {
                 native.display = null
@@ -257,10 +265,28 @@ class MainActivity: Activity() {
     override fun onActivityResult(code:Int,result:Int,data:Intent?) {
         super.onActivityResult(code,result,data)
         if(result!=RESULT_OK||data==null)return
-        if(code==1){
+        if(code==1 || code==3){
             val batch=data.clipData
             val uris=if(batch==null)listOfNotNull(data.data) else (0 until batch.itemCount).map { batch.getItemAt(it).uri }
-            io.execute { uris.forEach { uri-> runCatching { files.add(uri) }.onFailure { toast(it.message?:"读取失败") } } }
+            io.execute {
+                var retry=false
+                for (uri in uris.distinct()) {
+                    try {
+                        if (uri.scheme!="content") throw SecurityException()
+                        files.add(uri)
+                    } catch (_:SecurityException) {
+                        retry=true
+                    } catch (e:Exception) { toast(e.message?:"读取失败") }
+                }
+                if (retry) runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        if (code==1) {
+                            toast("部分文件缺少读取权限，请重新选择这些文件")
+                            pickAttachment(false,systemOnly=true)
+                        } else toast("无法读取，请选择本地文件")
+                    }
+                }
+            }
         } else if(code==2) {
             val tree=data.data?:return
             val todo=exports;clear()

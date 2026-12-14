@@ -24,7 +24,7 @@ void Window::setupRange(QVBoxLayout *layout) {
         auto divider = [&] {
             auto line = new QFrame;
             line->setFixedHeight(1);
-            line->setStyleSheet("border-top:1px dashed #75b8ad;");
+            line->setStyleSheet(themed("border-top:1px dashed #75b8ad;"));
             row->addWidget(line,1);
         };
         divider();
@@ -34,8 +34,8 @@ void Window::setupRange(QVBoxLayout *layout) {
             QItemSelection block(list->model()->index(low,0), list->model()->index(high,0));
             list->selectionModel()->select(block,QItemSelectionModel::Select);
         });
-        select->setStyleSheet("QPushButton {background:transparent;color:#086958;border:none;padding:6px 16px;}"
-                              "QPushButton:hover {background:#dcf1ee;}");
+        select->setStyleSheet(themed("QPushButton {background:transparent;color:#086958;border:none;padding:6px 16px;}"
+                              "QPushButton:hover {background:#dcf1ee;}"));
         divider();
         rangeBars[i] = bar;
         layout->addWidget(bar);

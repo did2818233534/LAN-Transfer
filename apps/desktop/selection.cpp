@@ -24,7 +24,7 @@ void Window::selection(QVBoxLayout *layout) {
         actions->hide();
     };
     button(toolbar, "完成", finish);
-    actions->setStyleSheet("QPushButton {padding:8px 9px;}");
+    actions->setStyleSheet(themed("QPushButton {padding:8px 9px;}"));
     layout->addWidget(actions);
     actions->hide();
     connect(list, &QListWidget::customContextMenuRequested, this, [=, this](QPoint p) {
@@ -33,13 +33,13 @@ void Window::selection(QVBoxLayout *layout) {
         auto m = item->data(256).toJsonObject();
         QMenu menu(this);
         menu.setAttribute(Qt::WA_TranslucentBackground);
-        menu.setStyleSheet("QMenu { background:white; border:1px solid #cbd7df; border-radius:15px; padding:5px; }"
-                           "QToolButton {background:white; border:none; border-radius:10px; color:#284450;}"
+        menu.setStyleSheet(themed("QMenu { background:#ffffff; border:1px solid #cbd7df; border-radius:15px; padding:5px; }"
+                           "QToolButton {background:#ffffff; border:none; border-radius:10px; color:#284450;}"
                            "QToolButton#delete {color:#cc4149;}"
                            "QToolButton:hover,QToolButton:focus {background:#eaf3f5;}"
-                           "QToolButton#delete:hover {background:#fff0ef;}");
+                           "QToolButton#delete:hover {background:#fff0ef;}"));
         auto strip = new QWidget;
-        strip->setStyleSheet("QWidget#strip {background:transparent;}");
+        strip->setStyleSheet(themed("QWidget#strip {background:transparent;}"));
         strip->setObjectName("strip");
         auto row = new QHBoxLayout(strip);
         row->setContentsMargins(0,0,0,0);
@@ -53,7 +53,7 @@ void Window::selection(QVBoxLayout *layout) {
             tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
             tool->setFixedSize(px(name.size()>3 ? 80 : 66),px(66));
             tool->setCursor(Qt::PointingHandCursor);
-            tool->setStyleSheet(Text("font-size:%1px").arg(px(13)));
+            tool->setStyleSheet(themed(Text("font-size:%1px").arg(px(13))));
             connect(tool, &QToolButton::clicked, &menu, [this, &menu, fn, op, m] {
                 menu.close();
                 if (fn) fn(); else act(op,m);

@@ -1,5 +1,6 @@
 #pragma once
 #include "runtime.hpp"
+#include "appearance.hpp"
 #include <QApplication>
 #include <QBoxLayout>
 #include <QClipboard>
@@ -44,7 +45,7 @@ class Window : public QWidget {
     void editCode(Text ip = {}, bool unavailable = false);
     void startPair(Text code, Text ip);
     void render(Obj s);
-    void attach();
+    void attach(bool images);
     bool multi = false;
     int zoom = 100;
     int px(int size) const { return qRound(size * zoom / 100.); }

@@ -74,7 +74,7 @@ void Window::editCode(Text ip, bool unavailable) {
     input->setPlaceholderText("各设备输入相同配对码（8–128 字节）");
     box->addWidget(input);
     auto error = new QLabel;
-    error->setStyleSheet("color:#ad382e;font-size:13px");
+    error->setStyleSheet(themed("color:#ad382e;font-size:13px"));
     error->hide();
     box->addWidget(error);
     connect(input, &QLineEdit::textEdited, error, &QWidget::hide);
