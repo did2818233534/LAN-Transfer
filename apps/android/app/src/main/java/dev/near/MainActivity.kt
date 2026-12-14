@@ -16,6 +16,7 @@ class MainActivity: Activity() {
     private val files by lazy { Attachments(applicationContext,native) }
     private val adapter by lazy { ChatAdapter(this) { id -> send("get",id) } }
     private val io=Executors.newSingleThreadExecutor()
+    private var popup: PopupWindow? = null
     private lateinit var status:TextView
     private lateinit var chat:ListView
     private lateinit var tools:LinearLayout
@@ -26,38 +27,50 @@ class MainActivity: Activity() {
     private fun send(op:String,id:String="") = native.submit(Msg().put("op",op).put("id",id))
     private fun bar()=LinearLayout(this).apply {
         gravity=Gravity.CENTER_VERTICAL
-        setPadding(dp(12),dp(8),dp(12),dp(8))
+        setBackgroundColor(Color.WHITE)
+        setPadding(dp(10),dp(8),dp(10),dp(8))
     }
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         val root=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F3F6F9"))
+            setBackgroundColor(Color.parseColor("#F1F5F8"))
             setOnApplyWindowInsetsListener { v,w ->
                 v.setPadding(maxOf(v.paddingLeft,w.systemWindowInsetLeft),w.systemWindowInsetTop,maxOf(v.paddingRight,w.systemWindowInsetRight),w.systemWindowInsetBottom);w
             }
         }
-        status=label("",15,"#34716B")
+        status=label("",15,"#203943").apply { setTypeface(typeface,1) }
+        val dot=View(this)
         val connect=pill("配对") {
             if(native.last?.optBoolean("active")==true) send("stop") else pairing.connect()
         }
+        connect.background=panel("#E4F5EF",12)
+        connect.setTextColor(Color.parseColor("#086958"))
         root.addView(bar().apply {
-            setBackgroundColor(Color.WHITE)
-            setPadding(dp(18),dp(10),dp(14),dp(10))
-            add(status,1f)
-            add(connect)
-            add(label("设置",15,"#11665F").apply {
-                setPadding(dp(14),dp(12),0,dp(12))
-                setOnClickListener { pairing.menu(this) }
-            })
+            setPadding(dp(18),dp(8),dp(8),dp(8))
+            addView(dot,LinearLayout.LayoutParams(dp(10),dp(10)))
+            add(status,1f,10)
+            add(connect,gap=6)
+            add(control("settings","设置") { pairing.menu(it) },gap=6)
         })
+        fun rule() = root.addView(View(this).apply {
+            setBackgroundColor(Color.parseColor("#DBE3EA"))
+        },LinearLayout.LayoutParams(-1,dp(1)))
+        rule()
         older=label("查看更早的消息",13).apply {
             gravity=Gravity.CENTER;visibility=View.GONE;setOnClickListener { send("older") }
         }
         root.addView(older)
         chat=ListView(this).apply {
             divider=null;adapter=this@MainActivity.adapter
-            setOnItemLongClickListener { _,_,i,_ -> toggle(i);true }
+            setPadding(0,dp(5),0,dp(5))
+            clipToPadding=false
+            selector=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setOnItemLongClickListener { _,row,i,_ ->
+                if (this@MainActivity.adapter.selected.isNotEmpty()) toggle(i)
+                else showActions((row as ViewGroup).getChildAt(0),this@MainActivity.adapter.rows[i])
+                true
+            }
             setOnItemClickListener { _,_,i,_ ->
                 val m=this@MainActivity.adapter.rows[i]
                 when {
@@ -73,6 +86,7 @@ class MainActivity: Activity() {
             }
         }
         root.addView(chat,LinearLayout.LayoutParams(-1,0,1f))
+        rule()
         tools=bar().apply {
             add(pill("转发"){ multi("forward") })
             add(pill("另存为"){ exports=chosen();export() },gap=6)
@@ -82,18 +96,24 @@ class MainActivity: Activity() {
         }
         root.addView(tools)
         val text=EditText(this).apply {
-            setTextColor(Color.parseColor("#193735"));setHintTextColor(Color.parseColor("#728288"));hint="输入消息";maxLines=5;background=panel("#FFFFFF").apply { setStroke(dp(1),Color.parseColor("#AAB8C1")) }
+            setTextColor(Color.parseColor("#203943"))
+            setHintTextColor(Color.parseColor("#728391"))
+            hint="输入消息"
+            textSize=16f
+            minHeight=dp(44)
+            maxLines=5
+            background=panel("#F6F8FA").apply { setStroke(dp(1),Color.parseColor("#CED9E1")) }
             setPadding(dp(12),dp(8),dp(12),dp(8))
         }
         compose=bar().apply {
-            add(pill("＋"){ startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            add(control("attach","选择文件"){ startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 type="*/*";addCategory(Intent.CATEGORY_OPENABLE)
                 putExtra(Intent.EXTRA_LOCAL_ONLY,true)
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             },1) })
             add(text,1f,8)
-            add(pill("发送"){
+            add(control("send","发送"){
                 val s=text.text.toString()
                 if(s.isNotEmpty() && s.toByteArray().size<=65536) {
                     native.submit(Msg().put("op","post").put("text",s));text.setText("")
@@ -110,6 +130,11 @@ class MainActivity: Activity() {
         }
         setContentView(root)
         native.display={
+            dot.background=panel(when {
+                it.optInt("online")>0 -> "#10A47C"
+                it.optBoolean("active") -> "#D69621"
+                else -> "#92A0AB"
+            },5)
             connect.text=when {
                 !it.optBoolean("active") -> "配对"
                 it.optString("peer").isEmpty() -> "取消"
@@ -121,6 +146,27 @@ class MainActivity: Activity() {
         if (!native.startupHandled) {
             native.startupHandled = true
             pairing.connect()
+        }
+    }
+    private fun showActions(anchor:View, message:Msg) {
+        popup?.dismiss()
+        val id=message.getString("id")
+        popup=messageMenu(anchor,message) { op ->
+            val index=adapter.rows.indexOfFirst { it.optString("id")==id }
+            if(index<0) return@messageMenu
+            val current=adapter.rows[index]
+            when(op) {
+                "multi" -> toggle(index)
+                "copy" -> {
+                    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("互传",current.optString("text")))
+                    toast("文本已复制")
+                }
+                "open" -> runCatching { openAttachment(current) }.onFailure { toast("文件不可用") }
+                "save" -> { exports=listOf(current);export() }
+                "delete" -> AlertDialog.Builder(this).setMessage("删除本机消息及私有副本？")
+                    .setPositiveButton("删除"){_,_->send(op,id)}.setNegativeButton("取消",null).show()
+                else -> send(op,id)
+            }
         }
     }
     private fun render(m:Msg) {
@@ -168,5 +214,5 @@ class MainActivity: Activity() {
             }
         }
     }
-    override fun onDestroy() { native.display=null;io.shutdown();super.onDestroy() }
+    override fun onDestroy() { popup?.dismiss();native.display=null;io.shutdown();super.onDestroy() }
 }

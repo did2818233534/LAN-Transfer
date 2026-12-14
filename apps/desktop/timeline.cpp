@@ -23,6 +23,8 @@ static QString shortName(const QString &text, const QFontMetrics &fm, int width)
 
 void Window::render(Obj s) {
     state = s;
+    auto color = s["online"].toInt() ? "#10a47c" : s["active"].toBool() ? "#d69621" : "#92a0ab";
+    indicator->setStyleSheet(Text("background:%1;border-radius:5px;").arg(color));
     info->setText(s["status"].toString());
     pairButton->setText(!s["active"].toBool() ? "配对" : s["peer"].toString().isEmpty() ? "取消" : "断开");
     older->setVisible(s["older"].toBool());
@@ -50,20 +52,20 @@ void Window::render(Obj s) {
             h->addStretch();
         auto bubble = new QWidget;
         bool outgoingText = mine && m["name"].toString().isEmpty();
-        auto color = outgoingText ? "#cff3e6" : "#ffffff";
+        auto color = outgoingText ? "#d7f5eb" : "#ffffff";
         bubble->setObjectName("bubble");
 
         bubble->setStyleSheet(Text("QWidget#bubble {background:%1;border:1px solid %2;border-radius:12px;}"
                                    "QWidget#bubble[chosen=true] {border:2px solid #23b698;}"
                                    "QLabel {background:transparent;}")
-                                   .arg(color, outgoingText ? "#94cabc" : "#c6cfd6"));
+                                   .arg(color, outgoingText ? "#a7decb" : "#ced9e1"));
         auto card = new QHBoxLayout(bubble);
         card->setContentsMargins(px(10), px(9), px(10), px(9));
         card->setSpacing(px(10));
         auto details = new QVBoxLayout;
         details->setSpacing(px(5));
-        Text ink = "#182e36";
-        Text muted = "#566773";
+        Text ink = "#203943";
+        Text muted = "#607482";
         auto label = [&](Text t, int size, Text ink) {
             auto l = new QLabel(t);
             l->setTextFormat(Qt::PlainText);

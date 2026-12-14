@@ -34,6 +34,7 @@ class Window : public QWidget {
     QSettings settings;
     void setupTray(QHBoxLayout *bar);
     void closeEvent(QCloseEvent *event) override;
+    QLabel *indicator = new QLabel;
     QLabel *info = new QLabel;
     QListWidget *list = new MessageList;
     QLineEdit *input = new QLineEdit;

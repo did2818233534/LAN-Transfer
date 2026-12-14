@@ -1,4 +1,6 @@
 #include "view.hpp"
+#include <QSystemTrayIcon>
+#include "controls.hpp"
 #include <QShortcut>
 Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/desktop.ini", QSettings::IniFormat) {
     setWindowTitle("互传");
@@ -20,14 +22,21 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     shortcut("Ctrl+-", -10);
     shortcut("Ctrl+0", 0);
     auto v = new QVBoxLayout(this);
-    v->setContentsMargins(20, 18, 20, 18);
-    v->setSpacing(9);
-    auto row = [&] {
-        auto h = new QHBoxLayout;
-        v->addLayout(h);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(0);
+    auto bar = [&](Text name) {
+        auto frame = new QFrame;
+        frame->setObjectName(name);
+        auto h = new QHBoxLayout(frame);
+        h->setContentsMargins(14, 10, 14, 10);
+        h->setSpacing(9);
+        v->addWidget(frame);
         return h;
     };
-    auto h = row();
+    auto h = bar("header");
+    h->addSpacing(5);
+    indicator->setFixedSize(10,10);
+    h->addWidget(indicator);
     info->setTextFormat(Qt::PlainText);
     info->setWordWrap(true);
     info->setObjectName("status");
@@ -38,19 +47,19 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
         else
             pair();
     });
-    pairButton->setObjectName("primary");
+    pairButton->setObjectName("pair");
     setupTray(h);
-    older = button(row(), "查看更早的消息", [this] { submit({{"op", "older"}}); });
+    older = button(v, "查看更早的消息", [this] { submit({{"op", "older"}}); });
     older->hide();
     list->setSelectionMode(QAbstractItemView::MultiSelection);
     list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    list->setSpacing(3);
+    list->setSpacing(5);
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setContextMenuPolicy(Qt::CustomContextMenu);
     v->addWidget(list);
     selection(v);
-    h = row();
-    button(h, "＋ 文件", [this] { attach(); });
+    h = bar("compose");
+    iconButton(button(h, "", [this] { attach(); }), "attach", "选择文件");
     input->setMaxLength(65536);
     input->setPlaceholderText("输入消息");
     h->addWidget(input, 1);
@@ -65,7 +74,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
         submit({{"op", "post"}, {"text", text}});
         input->clear();
     };
-    button(h, "发送", post)->setObjectName("primary");
+    iconButton(button(h, "", post), "send", "发送");
     connect(input, &QLineEdit::returnPressed, this, post);
     auto timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
@@ -107,7 +116,8 @@ int main(int argc, char **argv) {
         w.restore();
     });
     server.listen(name);
-    w.show();
+    if (!app.arguments().contains("--tray") || !QSystemTrayIcon::isSystemTrayAvailable())
+        w.show();
     if (app.arguments().contains("--smoke"))
         QTimer::singleShot(900, &app, &QApplication::quit);
     return app.exec();

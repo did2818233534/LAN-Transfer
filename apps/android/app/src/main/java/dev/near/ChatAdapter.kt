@@ -15,14 +15,14 @@ fun Context.panel(color:String,radius:Int=14) = GradientDrawable().also {
     it.cornerRadius = dp(radius).toFloat()
     it.setColor(Color.parseColor(color))
 }
-fun Context.label(s:String,sp:Int=15,c:String="#163739") = TextView(this).apply {
+fun Context.label(s:String,sp:Int=15,c:String="#203943") = TextView(this).apply {
     text = s
     textSize = sp.toFloat()
     setTextColor(Color.parseColor(c))
 }
 fun Context.pill(s:String,click:()->Unit) = label(s,14,"#FFFFFF").apply {
     gravity=Gravity.CENTER
-    background=panel("#11665F",12)
+    background=panel("#087E70",12)
     setPadding(dp(13),dp(11),dp(13),dp(11))
     setOnClickListener { click() }
 }
@@ -61,15 +61,15 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
         val name=m.optString("name")
         val bubble=LinearLayout(ctx).apply {
             gravity=Gravity.CENTER_VERTICAL
-            background=panel(if(mine && name.isEmpty())"#CFF3E6" else "#FFFFFF",if(name.isEmpty())14 else 8).apply {
+            background=panel(if(mine && name.isEmpty())"#D7F5EB" else "#FFFFFF",12).apply {
                 setStroke(dp(if(chosen) 2 else 1),Color.parseColor(
-                    if(chosen)"#16896F" else if(mine && name.isEmpty())"#94CABC" else "#C6CFD6"))
+                    if(chosen)"#16896F" else if(mine && name.isEmpty())"#A7DECB" else "#CED9E1"))
             }
             setPadding(dp(10),dp(9),dp(10),dp(9))
         }
         val pending = !mine && name.isNotEmpty() && !m.has("source") && !m.has("progress")
         val details = LinearLayout(ctx).apply { orientation=LinearLayout.VERTICAL }
-        val summary = label("",12,"#566773")
+        val summary = label("",12,"#607482")
 
         var cardWidth = -2
         if(name.isEmpty()) {
@@ -111,7 +111,7 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
                 }),LinearLayout.LayoutParams(maxOf(w,fileArea),maxOf(h,fileArea)).apply { gravity=Gravity.CENTER_HORIZONTAL; bottomMargin=dp(6) })
             }
             val room=cardWidth-padding-(if(image==null) fileArea+gap else 0)
-            details.addView(label(name,17,"#20272D").apply {
+            details.addView(label(name,17,"#203943").apply {
                 includeFontPadding=false
                 maxLines=2
                 val first=paint.breakText(name,true,room.toFloat()-2,null)

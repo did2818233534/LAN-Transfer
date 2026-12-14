@@ -3,20 +3,30 @@
 #include "view.hpp"
 void Window::theme() {
     setStyleSheet(Text(R"(
- QWidget { font-size:%1px;color:#193735;background:#f3f6f9; }
- QLabel#status { font-weight:600;color:#306960; }
- QPushButton { background:#ffffff;border:1px solid #aab8c1;padding:9px 15px;border-radius:10px; }
+ QWidget { font-size:%1px;color:#203943;background:#f1f5f8; }
+ QFrame#header, QFrame#compose {background:white; border:0 solid #dbe3ea;}
+ QFrame#header {border-bottom-width:1px;}
+ QFrame#compose {border-top-width:1px;}
+ QLabel#status {font-weight:600;color:#203943;background:transparent;}
+ QPushButton { background:#ffffff;border:1px solid #ced9e1;padding:9px 15px;border-radius:10px; }
  QPushButton:hover { background:#dcf1ee; }
- QPushButton#primary { background:#11665f;color:white;border:none;font-weight:bold; }
+ QPushButton#primary { background:#087e70;color:white;border:none;font-weight:bold; }
  QPushButton#primary:hover { background:#147b71; }
- QLineEdit { background:#ffffff;border:1px solid #aab8c1;padding:11px;border-radius:10px; }
+ QPushButton#pair {background:#e4f5ef;color:#086958;border:none;padding:9px 16px;border-radius:12px;}
+ QPushButton#pair:hover {background:#cef0e6;}
+ QPushButton#icon, QPushButton#send {border:none;border-radius:14px;padding:0;background:transparent;}
+ QPushButton#icon:hover {background:#eaf0f4;}
+ QPushButton#icon::menu-indicator {image:none;width:0;}
+ QPushButton#send {background:#087e70;}
+ QPushButton#send:hover {background:#09695f;}
+ QLineEdit {background:#f6f8fa;border:1px solid #ced9e1;padding:10px 14px;border-radius:14px;}
  QLineEdit:focus { border:1px solid #269886; }
- QListWidget { border:none; outline:none; }
+ QListWidget { border:none; outline:none; padding:5px 10px; }
  QListWidget::item, QListWidget::item:selected, QListWidget::item:hover { background:transparent; }
- QMenu {background:#ffffff;border:1px solid #aab8c1;padding:5px;}
- QMenu::item {background:transparent;padding:8px 24px;border-radius:5px;}
+ QMenu {background:#ffffff;border:1px solid #ced9e1;padding:6px;}
+ QMenu::item {background:transparent;padding:9px 22px 9px 32px;border-radius:7px;}
  QMenu::item:selected { background:#dcf1ee; }
- QMenu::separator {height:1px;margin:4px 6px;background:#aab8c1;}
+ QMenu::separator {height:1px;margin:4px 6px;background:#ced9e1;}
  )").arg(px(15)));
 }
 

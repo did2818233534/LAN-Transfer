@@ -1,4 +1,5 @@
 #include "view.hpp"
+#include "controls.hpp"
 #include <QInputDialog>
 #include <QActionGroup>
 #include <QCloseEvent>
@@ -40,7 +41,8 @@ void Window::setupTray(QHBoxLayout *bar) {
             settings.sync();
         });
     }
-    auto preferences = new QPushButton("设置");
+    auto preferences = new QPushButton;
+    iconButton(preferences, "settings", "设置");
     preferences->setMenu(options);
     bar->addWidget(preferences);
     auto menu = new QMenu(this);

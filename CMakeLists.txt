@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LANTransfer VERSION 0.4.5 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
+project(LANTransfer VERSION 0.5.0 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -54,6 +54,8 @@ if(NEAR_DESKTOP)
         apps/desktop/runtime.cpp
         apps/desktop/actions.cpp
         apps/desktop/timeline.cpp)
+    file(GLOB controls CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/apps/android/app/src/main/res/drawable/ic_*.xml")
+    qt_add_resources(Near controls PREFIX "/controls" BASE "apps/android/app/src/main/res/drawable" FILES ${controls})
     qt_add_resources(Near icons PREFIX "/" FILES packaging/linux/near-chat.svg)
     target_link_libraries(Near PRIVATE nearcore Qt6::Widgets Qt6::Network)
     if(UNIX AND NOT APPLE)
