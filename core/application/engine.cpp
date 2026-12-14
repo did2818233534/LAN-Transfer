@@ -72,7 +72,7 @@ void Engine::command(const J &j) {
     S op = str(j, "op"), id = str(j, "id");
     if (op == "pair") {
         check(Clock::now() >= cooldown, "请稍后再试");
-        disconnect("正在自动查找 · 请在另一台设备输入相同密码");
+        disconnect("正在查找设备…");
         link = std::make_unique<Link>();
         try {
             link->start(str(j, "ip"), str(j, "password"), identity, port);

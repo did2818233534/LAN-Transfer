@@ -28,7 +28,7 @@ class Engine {
     int port, visible = 60;
     int64_t cursor = 0;
     bool dirty = true, more = true;
-    S status = "离线 · 可发送到本机";
+    S status = "未连接";
     Clock::time_point progress{}, activity{}, lastPing{}, cooldown{};
     fs::path path(S id) const {
         check(valid(id));

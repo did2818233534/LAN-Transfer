@@ -31,20 +31,20 @@ class MainActivity: Activity() {
         super.onCreate(state)
         val root=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#EFF4F4"))
+            setBackgroundColor(Color.parseColor("#F3F6F9"))
             setOnApplyWindowInsetsListener { v,w ->
                 v.setPadding(0,w.systemWindowInsetTop,0,w.systemWindowInsetBottom);w
             }
         }
-        status=label("正在读取记录",13,"#34716B")
-        val heading=LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL
-            addView(label("近传   NEAR",22).apply { setTypeface(typeface,1) })
-            addView(status)
+        status=label("",15,"#34716B")
+        val connect=pill("配对") {
+            if(native.last?.optBoolean("active")==true) send("stop") else pairing()
         }
         root.addView(bar().apply {
-            add(heading,1f)
-            add(pill("配对") { pairing() })
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(18),dp(10),dp(14),dp(10))
+            add(status,1f)
+            add(connect)
         })
         older=label("查看更早的消息",13).apply {
             gravity=Gravity.CENTER;visibility=View.GONE;setOnClickListener { send("older") }
@@ -68,7 +68,6 @@ class MainActivity: Activity() {
             }
         }
         root.addView(chat,LinearLayout.LayoutParams(-1,0,1f))
-        root.addView(label("  长按多选 · 点击文件接收或另存为",12,"#557575"))
         tools=bar().apply {
             add(pill("发回"){ multi("forward") })
             add(pill("另存为"){ exports=chosen();export() },gap=6)
@@ -78,7 +77,7 @@ class MainActivity: Activity() {
         }
         root.addView(tools)
         val text=EditText(this).apply {
-            hint="输入消息";maxLines=5;background=panel("#FFFFFF")
+            setTextColor(Color.parseColor("#193735"));setHintTextColor(Color.parseColor("#728288"));hint="输入消息";maxLines=5;background=panel("#FFFFFF")
             setPadding(dp(12),dp(8),dp(12),dp(8))
         }
         compose=bar().apply {
@@ -98,8 +97,15 @@ class MainActivity: Activity() {
         }
         root.addView(compose)
         setContentView(root)
-        native.display={ render(it) }
-        native.last?.let(::render)
+        native.display={
+            connect.text=when {
+                !it.optBoolean("active") -> "配对"
+                it.optString("peer").isEmpty() -> "取消"
+                else -> "断开"
+            }
+            render(it)
+        }
+        native.last?.let { native.display?.invoke(it) }
     }
     private fun render(m:Msg) {
         status.text=m.optString("status")
@@ -149,17 +155,18 @@ class MainActivity: Activity() {
     private fun pairing(){
         val ip=EditText(this).apply { hint="对端 IP（可选）";isSingleLine=true }
         val pass=EditText(this).apply {
-            hint="双方相同的密码，至少 8 字节";isSingleLine=true
+            hint="相同密码（8–128 字节）";isSingleLine=true
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         val v=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),0)
-            addView(label("两端输入相同的密码，自动查找并连接。\n连接后投递 ${native.last?.optInt("pending")?:0} 条离线消息。"))
+            val pending=native.last?.optInt("pending") ?: 0
+            if(pending>0) addView(label("连接后发送 $pending 条待投递消息",13))
             addView(pass)
             val details=label("本机 "+addresses().joinToString(),13)
             ip.visibility=View.GONE
             details.visibility=View.GONE
-            addView(label("更多选项 · 手动连接",14,"#11665F").apply {
+            addView(label("手动连接",14,"#11665F").apply {
                 setPadding(0,dp(12),0,dp(12))
                 setOnClickListener {
                     ip.visibility=if(ip.visibility==View.GONE)View.VISIBLE else View.GONE
@@ -170,11 +177,21 @@ class MainActivity: Activity() {
             addView(details)
             addView(ip)
         }
-        AlertDialog.Builder(this).setTitle("局域网配对").setView(v)
-            .setPositiveButton("开始配对"){_,_->
+        val dialog=AlertDialog.Builder(this).setTitle("设备配对").setView(v)
+            .setPositiveButton("开始配对",null).setNegativeButton("取消",null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val secret=pass.text.toString()
+            if(secret.toByteArray().size !in 8..128) {
+                pass.error="密码需 8–128 字节，英文或数字至少 8 位"
+                pass.requestFocus()
+            } else {
                 status.text="正在配对…"
-                native.submit(Msg().put("op","pair").put("ip",ip.text.toString().trim()).put("password",pass.text.toString()))
-            }.setNeutralButton("断开"){_,_->send("stop")}.setNegativeButton("取消",null).show()
+                native.submit(Msg().put("op","pair").put("ip",ip.text.toString().trim()).put("password",secret))
+                dialog.dismiss()
+            }
+        }
+        pass.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
     }
     override fun onDestroy() { native.display=null;io.shutdown();super.onDestroy() }
 }

@@ -51,7 +51,7 @@ class ChatAdapter(val ctx: Context): BaseAdapter() {
         }
         val bubble=LinearLayout(ctx).apply {
             orientation=LinearLayout.VERTICAL
-            background=panel(if(chosen)"#94D0EB" else if(mine)"#C7F4DF" else "#FFFFFF")
+            background=panel(if(chosen)"#94D0EB" else if(mine)"#CFF3E6" else "#FFFFFF")
             setPadding(dp(14),dp(11),dp(14),dp(10))
         }
         val name=m.optString("name")
@@ -76,13 +76,13 @@ class ChatAdapter(val ctx: Context): BaseAdapter() {
             bubble.addView(label(name,16).apply { maxWidth=max; setPadding(0,dp(5),0,0) })
             val action=when {
                 m.has("progress") -> "传输 ${m.optInt("progress")}% · 点击取消"
-                !mine && !m.has("source") -> "点击接收 ↓"
+                !mine && !m.has("source") -> "接收 ↓"
                 mine && m.optLong("size")>104857600 -> "引用原件"
                 else -> "已保存"
             }
             bubble.addView(label(android.text.format.Formatter.formatFileSize(ctx,m.optLong("size"))+"  ·  "+action,13,"#146D65"))
         }
-        val who=if(mine) (if(m.optBoolean("pending")) "待投递" else "已送达") else m.optString("peer").take(6)
+        val who=if(mine) (if(m.optBoolean("pending")) "待投递" else "已送达") else ""
         val ts=SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(Date(m.optLong("time")*1000))
         bubble.addView(label((if(chosen)"✓  " else "")+"$ts   $who",11,"#526D6A").apply { setPadding(0,dp(6),0,0) })
         outer.add(bubble)

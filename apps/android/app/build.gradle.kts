@@ -9,13 +9,13 @@ android {
     compileSdk = 35
     sourceSets.getByName("main").assets.srcDir("../../../licenses")
     defaultConfig {
-        applicationId = "dev.near.auto"
+        applicationId = "dev.near.chat"
         minSdk = 29
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
