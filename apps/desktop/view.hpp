@@ -28,7 +28,7 @@ class Window : public QWidget {
     QLabel *info = new QLabel;
     QListWidget *list = new QListWidget;
     QLineEdit *input = new QLineEdit;
-    QPushButton *older;
+    QPushButton *older, *pairButton;
     Obj state;
     void pair();
     void render(Obj s);

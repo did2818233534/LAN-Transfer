@@ -9,18 +9,17 @@ void Window::pair() {
     for (auto a : QNetworkInterface::allAddresses())
         if (a.protocol() == QAbstractSocket::IPv4Protocol && !a.isLoopback())
             hosts << a.toString();
-    auto title = new QLabel("两端输入相同密码，自动查找并连接。\n连接后投递 " +
-                            Text::number(state["pending"].toInt()) + " 条离线消息。");
-    box->addWidget(title);
+    if (int n = state["pending"].toInt(); n > 0)
+        box->addWidget(new QLabel(Text("连接后发送 %1 条待投递消息").arg(n)));
     auto password = new QLineEdit;
     password->setEchoMode(QLineEdit::Password);
-    password->setPlaceholderText("配对密码 · 至少 8 字节");
+    password->setPlaceholderText("相同密码（8–128 字节）");
     box->addWidget(password);
     auto ip = new QLineEdit;
     ip->setPlaceholderText("对端 IP（可选）");
     auto local = new QLabel("本机  " + hosts.join("   "));
     local->setWordWrap(true);
-    button(box, "更多选项 · 手动连接", [=] {
+    button(box, "手动连接", [=] {
         ip->setVisible(ip->isHidden());
         local->setVisible(!ip->isHidden());
         if (ip->isHidden())
@@ -31,7 +30,20 @@ void Window::pair() {
     local->hide();
     ip->hide();
     password->setFocus();
-    auto start = button(box, "开始配对", [&] { d.accept(); });
+    auto error = new QLabel("密码需 8–128 字节，英文或数字至少 8 位");
+    error->setStyleSheet("color:#ad382e;font-size:13px");
+    error->hide();
+    box->addWidget(error);
+    connect(password, &QLineEdit::textEdited, error, &QWidget::hide);
+    auto start = button(box, "开始配对", [&] {
+        auto bytes = password->text().toUtf8().size();
+        if (bytes < 8 || bytes > 128) {
+            error->show();
+            password->setFocus();
+            return;
+        }
+        d.accept();
+    });
     start->setObjectName("primary");
     start->setDefault(true);
     if (d.exec() == QDialog::Accepted) {

@@ -1,10 +1,10 @@
 #include "view.hpp"
 Window::Window(Text home) : runtime(home.toStdString()) {
-    setWindowTitle("近传 · Near");
+    setWindowTitle("近传");
     resize(680, 780);
     setMinimumSize(520, 480);
     setStyleSheet(R"(
- QWidget { font-size:15px;color:#193735;background:#eff4f4; }
+ QWidget { font-size:15px;color:#193735;background:#f3f6f9; }
  QPushButton { background:white;border:1px solid #dae5e4;padding:9px 15px;border-radius:10px; }
  QPushButton:hover { background:#dcf1ee; }
  QPushButton#primary { background:#11665f;color:white;border:none;font-weight:bold; }
@@ -25,16 +25,17 @@ Window::Window(Text home) : runtime(home.toStdString()) {
         return h;
     };
     auto h = row();
-    auto title = new QLabel("近传  NEAR");
-    title->setStyleSheet("font-size:22px;font-weight:bold");
-    h->addWidget(title);
-    h->addStretch();
-    button(h, "断开", [this] { submit({{"op", "stop"}}); });
-    button(h, "设备配对", [this] { pair(); })->setObjectName("primary");
     info->setTextFormat(Qt::PlainText);
     info->setWordWrap(true);
-    info->setStyleSheet("color:#397369");
-    v->addWidget(info);
+    info->setStyleSheet("color:#306960;font-weight:600");
+    h->addWidget(info, 1);
+    pairButton = button(h, "配对", [this] {
+        if (state["active"].toBool())
+            submit({{"op", "stop"}});
+        else
+            pair();
+    });
+    pairButton->setObjectName("primary");
     older = button(row(), "查看更早的消息", [this] { submit({{"op", "older"}}); });
     older->hide();
     list->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -56,17 +57,35 @@ Window::Window(Text home) : runtime(home.toStdString()) {
         auto m = it->data(256).toJsonObject();
         act(m["name"].toString().isEmpty() ? "copy" : m.contains("source") ? "save" : "get");
     });
-    h = row();
-    button(h, "接收", [this] { act("get"); });
-    button(h, "发回", [this] { act("forward"); });
-    button(h, "另存为", [this] { act("save"); });
-    button(h, "取消传输", [this] { act("cancel"); });
-    h->addStretch();
-    button(h, "删除", [this] { act("delete"); });
+    auto actions = new QWidget;
+    auto toolbar = new QHBoxLayout(actions);
+    toolbar->setContentsMargins(0, 0, 0, 0);
+    toolbar->setSpacing(5);
+    auto receive = button(toolbar, "接收", [this] { act("get"); });
+    button(toolbar, "发回", [this] { act("forward"); });
+    auto save = button(toolbar, "另存为", [this] { act("save"); });
+    auto cancel = button(toolbar, "取消传输", [this] { act("cancel"); });
+    toolbar->addStretch();
+    button(toolbar, "删除", [this] { act("delete"); });
+    v->addWidget(actions);
+    actions->hide();
+    connect(list, &QListWidget::itemSelectionChanged, this, [=, this] {
+        bool canReceive = false, canSave = false, transferring = false;
+        for (auto item : list->selectedItems()) {
+            auto m = item->data(256).toJsonObject();
+            canReceive |= !m["name"].toString().isEmpty() && !m.contains("source") && !m.contains("progress");
+            canSave |= m["name"].toString().isEmpty() || m.contains("source");
+            transferring |= m.contains("progress");
+        }
+        receive->setVisible(canReceive);
+        save->setVisible(canSave);
+        cancel->setVisible(transferring);
+        actions->setVisible(!list->selectedItems().isEmpty());
+    });
     h = row();
     button(h, "＋ 文件", [this] { attach(); });
     input->setMaxLength(65536);
-    input->setPlaceholderText("输入消息，回车发送");
+    input->setPlaceholderText("输入消息");
     h->addWidget(input, 1);
     auto post = [this] {
         auto text = input->text();

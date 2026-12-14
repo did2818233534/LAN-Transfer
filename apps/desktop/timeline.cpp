@@ -1,7 +1,8 @@
 #include "view.hpp"
 void Window::render(Obj s) {
     state = s;
-    info->setText(s["status"].toString() + "   ·   本机 " + s["me"].toString().left(8));
+    info->setText(s["status"].toString());
+    pairButton->setText(!s["active"].toBool() ? "配对" : s["peer"].toString().isEmpty() ? "取消" : "断开");
     older->setVisible(s["older"].toBool());
     QSet<Text> selected;
     for (auto it : list->selectedItems())
@@ -25,7 +26,7 @@ void Window::render(Obj s) {
         if (mine)
             h->addStretch();
         auto bubble = new QWidget;
-        auto color = mine ? "#c7f4df" : "#ffffff";
+        auto color = mine ? "#cff3e6" : "#ffffff";
         bubble->setStyleSheet(Text("background:%1;border-radius:13px").arg(color));
         auto v = new QVBoxLayout(bubble);
         v->setContentsMargins(16, 11, 16, 10);
@@ -71,7 +72,7 @@ void Window::render(Obj s) {
                                                                       : "已保存";
             label(QLocale().formattedDataSize(m["size"].toInteger()) + "   ·   " + action, 13, "#146d65");
         }
-        Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : m["peer"].toString().left(6);
+        Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : Text{};
         label(QDateTime::fromSecsSinceEpoch(m["time"].toInteger()).toString("MM/dd HH:mm") + "    " + tag, 12,
               "#53706c");
         h->addWidget(bubble);
