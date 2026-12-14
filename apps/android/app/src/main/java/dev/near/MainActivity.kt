@@ -20,6 +20,7 @@ class MainActivity: Activity() {
     private var popup: PopupWindow? = null
     private lateinit var status:TextView
     private lateinit var chat:ListView
+    private var pendingView:ChatPosition?=null
     private lateinit var ranges:RangeSelection
     private lateinit var tools:LinearLayout
     private lateinit var attachments:AttachmentPanel
@@ -156,13 +157,8 @@ class MainActivity: Activity() {
             }
             render(it)
         }
+        pendingView=state?.let { ChatPosition.read(it) }
         native.last?.let { native.display?.invoke(it) }
-        if (state!=null && adapter.count>0) {
-            val selected=state.getStringArrayList("selected").orEmpty()
-            adapter.selected.addAll(adapter.rows.map { it.getString("id") }.filter { it in selected })
-            refreshSelection()
-            chat.setSelectionFromTop(state.getInt("row"),state.getInt("offset"))
-        }
         if (!native.startupHandled) {
             native.startupHandled = true
             pairing.connect()
@@ -198,9 +194,7 @@ class MainActivity: Activity() {
     }
 
     override fun onSaveInstanceState(out:Bundle) {
-        out.putStringArrayList("selected",ArrayList(adapter.selected))
-        out.putInt("row",chat.firstVisiblePosition)
-        out.putInt("offset",(chat.getChildAt(0)?.top ?: 0)-chat.paddingTop)
+        (pendingView ?: ChatPosition.capture(chat,adapter))?.save(out)
         super.onSaveInstanceState(out)
     }
 
@@ -256,16 +250,28 @@ class MainActivity: Activity() {
         status.text=m.optString("status")
         val a=m.optJSONArray("rows")?:return
         chat.keepScreenOn=m.optBoolean("active")
-        val prev=adapter.rows.lastOrNull()?.optString("id")
-        val delta=a.length()-adapter.rows.size
-        val first=chat.firstVisiblePosition
+        val previousLast=adapter.rows.lastOrNull()?.optString("id")
+        val follow=adapter.selected.isEmpty() && !chat.canScrollVertically(1)
+        val delta=a.length()-adapter.count
+        val position=pendingView ?: ChatPosition.capture(chat,adapter)
         adapter.rows.clear()
         for(i in 0 until a.length())adapter.rows.add(a.getJSONObject(i))
         older.visibility=if(m.optBoolean("older"))View.VISIBLE else View.GONE
-        adapter.notifyDataSetChanged()
+        val restoring=pendingView!=null && adapter.count>0
+        if(restoring) {
+            val ids=adapter.rows.mapTo(hashSetOf()) { it.getString("id") }
+            adapter.selected.addAll(pendingView!!.selected.filter { it in ids })
+            pendingView=null
+            refreshSelection()
+        } else adapter.notifyDataSetChanged()
         chat.post { ranges.update() }
-        if(adapter.selected.isEmpty() && prev!=adapter.rows.lastOrNull()?.optString("id"))chat.setSelection(a.length()-1)
-        else if(delta>0 && prev==adapter.rows.lastOrNull()?.optString("id"))chat.setSelection(first+delta)
+        val last=adapter.rows.lastOrNull()?.optString("id")
+        when {
+            adapter.count==0 -> return
+            restoring -> position?.restore(chat,adapter)
+            previousLast==null || (follow && previousLast!=last) -> chat.setSelection(adapter.count-1)
+            delta!=0 || previousLast!=last -> position?.restore(chat,adapter)
+        }
     }
     private fun toggle(i:Int){
         val id=adapter.rows[i].getString("id")
