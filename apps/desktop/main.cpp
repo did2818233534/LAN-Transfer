@@ -119,6 +119,13 @@ int main(int argc, char **argv) {
         QMessageBox::warning(nullptr, "互传", "已有实例或目录不可写");
         return 1;
     }
+    // Check before Runtime creates the device identity. Existing profiles retain
+    // their choice, including an absent login entry after opting out.
+    const bool fresh = !QFile::exists(root+"/identity") && !QFile::exists(root+"/desktop.ini")
+        && !QFile::exists(root+"/messages.db");
+    if (app.arguments().contains("--first-login") && !fresh) return 0;
+    if (fresh && !app.arguments().contains("--smoke") && !qEnvironmentVariableIsSet("NEAR_HOME"))
+        initializeLoginDefault();
     Window w(root);
     QLocalServer server;
     server.setSocketOptions(QLocalServer::UserAccessOption);

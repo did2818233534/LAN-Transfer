@@ -7,6 +7,10 @@ void Window::restore() {
     showMaximized();
     raise();
     activateWindow();
+    if (promptOnRestore) {
+        promptOnRestore=false;
+        pair();
+    }
 }
 
 void Window::setupTray(QHBoxLayout *bar) {

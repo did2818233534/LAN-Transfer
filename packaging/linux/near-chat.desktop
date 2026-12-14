@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=互传
+Icon=near-chat
+Terminal=false
+TryExec=/usr/bin/near-chat
+Exec=/usr/bin/near-chat --first-login --tray --autostart

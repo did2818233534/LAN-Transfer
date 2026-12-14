@@ -30,6 +30,8 @@ class MessageList : public QListWidget {
         return QItemSelectionModel::NoUpdate;
     }
 };
+void initializeLoginDefault();
+
 class Window : public QWidget {
     Runtime runtime;
     QSettings settings;
@@ -71,5 +73,6 @@ class Window : public QWidget {
 
   public:
     void restore();
+    bool promptOnRestore=false;
     explicit Window(Text root);
 };

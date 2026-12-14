@@ -36,7 +36,9 @@ bool enabledAtLogin() {
 }
 bool setAtLogin(bool enable) {
     auto path=entry();
-    if (!enable) return !QFile::exists(path) || QFile::remove(path);
+    // Hidden overrides the package's XDG entry for this user.
+    if (!enable && !QFile::exists("/etc/xdg/autostart/near-chat.desktop"))
+        return !QFile::exists(path) || QFile::remove(path);
     if (!QDir().mkpath(QFileInfo(path).absolutePath())) return false;
     auto exe=QCoreApplication::applicationFilePath();
     if (exe.contains('\n') || exe.contains('\r')) return false;
@@ -45,6 +47,7 @@ bool setAtLogin(bool enable) {
        .replace("%","%%").replace("\\","\\\\");
     auto data=QString("[Desktop Entry]\nType=Application\nName=互传\nIcon=near-chat\n"
                       "Terminal=false\nExec=\"%1\" --tray --autostart\n").arg(exe).toUtf8();
+    if (!enable) data+="Hidden=true\n";
     QSaveFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(data)==data.size() && file.commit();
 }
@@ -70,6 +73,16 @@ class LoginSwitch final : public QCheckBox {
         }
     }
 };
+}
+
+void initializeLoginDefault() {
+#ifdef Q_OS_WIN
+    QSettings run(runKey,QSettings::NativeFormat);
+    if (run.contains("LANTransfer")) return;
+#else
+    if (QFile::exists(entry())) return;
+#endif
+    if (!setAtLogin(true)) qWarning("Could not enable login startup");
 }
 
 void Window::addAutostart(QHBoxLayout *row) {

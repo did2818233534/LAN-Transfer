@@ -49,7 +49,8 @@ void Window::pair(Text ip, bool quiet) {
         startPair(QString::fromUtf8(code), ip);
         return;
     }
-    if (!quiet) editCode(ip, !profile.isEmpty());
+    if (quiet) promptOnRestore=true;
+    else editCode(ip, !profile.isEmpty());
 }
 
 void Window::startPair(Text code, Text ip) {
