@@ -1,28 +1,36 @@
-# 模块边界与线程模型
+# 架构与模块边界
 
-以下是目标目录。第一阶段按用例创建实际代码，避免提前堆放空模块。
+桌面 Qt Widgets 和 Android 原生 Views 共享 C++20 核心。界面提交命令并渲染状态，核心维护消息、会话和传输。发现及帧格式见[协议](protocol.md)。
 
-| 目录 | 所有权与主要接口 |
+## 从功能定位代码
+
+| 位置 | 当前职责 |
 |---|---|
-| core/domain | Message、Offer、Delivery、Transfer，纯 C++ 转移规则。无平台依赖 |
-| core/ports | MessageStore、FileSource、DownloadSink、SecureChannel、DeviceIdentity 抽象 |
-| core/application | SendMessage、DispatchPending、AcceptOffer、ExportSelection 等用例，依赖 domain 和 ports |
-| core/adapters | SQLite 事务、发现、TLS、消息编解码、传输队列。各自独立子目录 |
-| apps/desktop | Qt 对话窗口、消息列表模型、系统文件选择器、软链接实现 |
-| apps/android | Compose、ViewModel、系统文档选择器、URI 授权、前台传输生命周期 |
-| bindings/jni | 命令与事件转换、句柄生命周期。不得持有 Activity 强引用 |
-| tests | domain 单测、协议向量、模拟断线与三设备集成、平台冒烟测试 |
-| docs | 需求、设计决策、测试记录和发布操作分别维护 |
+| core/domain/types.hpp | 公共标识、阈值、文件和摘要工具 |
+| core/adapters/auth.cpp | 本地 Ed25519 身份、临时证书、口令认证 |
+| core/adapters/discovery.cpp | 枚举本地接口和发现目标 |
+| core/adapters/link.cpp | IPv4 监听、发现应答、TLS 流与帧边界 |
+| core/adapters/store.cpp | SQLite 历史、回执、待投递索引 |
+| core/application/engine.cpp | 串行命令、绑定设备、投递与消息去重 |
+| core/application/sessions.cpp | 持续发现、独立加密会话、按设备收发与回执 |
+| core/application/transfer.cpp | 原件请求、读写、进度、取消与完整性校验 |
+| apps/desktop | Qt Widgets、后台运行时、聊天与导出 |
+| apps/android | Kotlin 原生 Views、HandlerThread、文档选择器和 URI |
+| bindings/jni | UTF-8 命令、状态和只读文件描述符桥接 |
 
-## 一次接收的调用路径
+## 从选文件到保存原件
 
-界面调用 AcceptOffer(messageId)。应用服务检查卡片归属、连接设备和当前状态，通过 DownloadSink 预留临时文件，再发送请求。传输任务只持有本次会话、文件句柄和取消令牌。校验完成后提交文件和状态，界面订阅结果事件。存储失败要保留可恢复记录，重启时对照临时文件与最终路径修复状态。
+1. 平台选择器提供路径或 URI。Android 的 `Attachments.kt` 在后台准备预览、小文件临时副本或大文件长期授权。桌面通过 `actions.cpp` 提交路径和预览。
+2. `engine.cpp` 生成消息并确定收件设备。`store.cpp` 将消息存入 SQLite，`history` 维护历史和待发状态，`seen` 记录去重信息。一条群发消息只保存一次。
+3. `sessions.cpp` 为各个已认证的公钥维护独立会话、队列和传输状态。对端收到卡片后回执，点击下载才触发 `transfer.cpp` 读取原件。
+4. 接收端写入临时文件，核对长度和摘要后改名并更新记录。启动时清理残留的 `.part`。若改名后、更新数据库前崩溃，可能留下未关联文件。
 
-## 调度与资源
+## 线程和平台边界
 
-- UI 线程只呈现状态。领域写操作在单一串行执行器中排序，网络连接由异步 I/O 驱动，复制、图片解码与摘要进入有界工作池。
-- JNI 传入描述符时约定复制所有权，原持有者关闭原描述符，核心用 RAII 关闭副本。不可 seek 的内容源按顺序读取，不承诺断点续传。
-- 每次连接分配独立会话编号，旧回调不能操作新连接。传输进度最多每秒刷新十次，结束事件立即发送。
-- SQLite 分页读取时间线。messages 保存方向、种类、内容和本地顺序。outbox 保存目标公钥标识、状态与重试时间。objects 保存文件引用及引用计数。receipts 按发送设备和消息 ID 唯一。transfers 独立保存接收进度。
-- 对 outbox 的状态和目标建索引。配对只查询未定向项及目标匹配的待确认项。副本先暂存、再改名、再提交数据库，崩溃遗留物由启动恢复任务清理。
-- 平台层拒绝无法持久授权、来源不在本机或长度不明确的大文件引用，明确提示用户先选本地文件。不能偷偷复制超限文件。文件引用的大小和修改时间只能发现部分变化，严格版本校验需额外读取源文件，M1 测量后确定策略。
+桌面运行时和 Android 的 `Native.kt` 分别驱动核心。Android 通过 HandlerThread 串行执行 JNI 命令，主线程更新界面。JSON 状态包含消息和压缩预览，原件经路径或文件描述符读写。历史窗口初始显示最近 60 条，按需向前扩展。
+
+配对码由 Ubuntu 系统密钥环、Windows 凭据管理器或 Android Keystore 保护。Android 的设置页与聊天页共用核心。界面重建不应被当作退出应用。平台差异集中在凭据、路径、URI、窗口和生命周期管理。
+
+## 实现限制
+
+核心串行管理连接和数据库，大批量导入、摘要及读写可能延迟其他消息。当前没有可靠的 Android 后台常驻服务、断点续传或动态带宽调度。Android 重新打开大文件时检查长度，无法识别同长度替换。桌面还会核对修改时间。批量导出目前汇总成功和失败数量，图片预览依赖平台解码器。

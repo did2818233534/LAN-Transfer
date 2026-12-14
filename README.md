@@ -1,12 +1,23 @@
 # LAN Transfer · 互传
 
-互传 0.5 支持 Ubuntu 和 Android 在局域网里加密群聊。各设备设置同一个配对码，之后启动时自动发现并加入。消息和文件卡片发送给所有已连接设备，每台设备独立选择是否下载原件。无需账号或服务器。
+在同一局域网里，像聊天一样发送文字、照片和文件。手机和电脑设置相同的配对码即可自动发现。每台设备直接与对端建立加密连接，不需要账号或中心服务器。
 
-- [USB 共享网络验证](docs/usb.md)
-- [安装、配对、使用及隐私](docs/usage.md)
-- [构建与测试](docs/build.md)
-- [当前实现与协议](docs/implementation.md)
-- [本次验证结果](docs/results.md)
-- [第三方组件](licenses/NOTICE.txt)
+## 第一次使用
 
-立项资料包括[任务计划](docs/Near-Plan.md)、[目标架构](docs/architecture.md)、[协议草案](docs/protocol.md)及[验收矩阵](docs/verification.md)。实际实现以当前说明和代码为准。experiments 只存放早期草稿，不参与正式构建。
+1. 在两台或更多设备上打开互传。可使用同一 Wi-Fi、手机热点或 USB 共享网络。
+2. 首次输入相同配对码。以后启动自动复用，修改入口在「设置 → 更换配对码」。
+3. 直接输入文字，或点左侧「＋」选择图片和文件。所有已连接设备都能看到消息及预览，只有点击下载的设备会接收原件。
+
+没有设备在线时仍可发送。下一台认证成功的设备会收到待发内容，之后加入的设备不会收到旧记录。
+
+## 文档导航
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 安装、使用、保存文件或管理隐私 | [使用指南](docs/usage.md) |
+| 热点或 USB 共享网络无法配对 | [连接排查](docs/usb.md) |
+| 确认产品范围和开发优先级 | [产品需求](docs/requirements.md) · [任务计划](docs/plan.md) |
+| 理解模块、存储、发现和传输 | [架构](docs/architecture.md) · [协议](docs/protocol.md) |
+| 开发、打包和验收 | [开发约定](AGENTS.md) · [构建](docs/build.md) · [验收用例](docs/verification.md) · [验证记录](docs/results.md) |
+
+优先支持 Ubuntu 和 Android。Windows 共用桌面源码，当前版本未在 Windows 实机验证。第三方组件见[许可说明](licenses/NOTICE.txt)。[早期实验](experiments/README.md)不参与正式构建。
