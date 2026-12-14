@@ -64,7 +64,20 @@ void Window::render(Obj s) {
         if (seconds>0) previousTime=seconds;
         if (!stamp.isEmpty()) caption(stamp,Qt::AlignCenter);
         Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : "设备 " + m["peer"].toString().left(6);
-        if (!mine) caption(tag,Qt::AlignLeft);
+        if (!mine) {
+            auto sender = new QHBoxLayout;
+            sender->setSpacing(px(10));
+            stack->addLayout(sender);
+            auto photo = new QLabel;
+            auto key=s["avatars"].toObject().value(m["peer"].toString()).toString();
+            photo->setPixmap(portrait(key,px(40)));
+            photo->setFixedSize(px(40),px(40));
+            sender->addWidget(photo,0,Qt::AlignTop);
+            stack = new QVBoxLayout;
+            stack->setSpacing(px(4));
+            sender->addLayout(stack,1);
+            caption(tag,Qt::AlignLeft);
+        }
         auto h = new QHBoxLayout;
         stack->addLayout(h);
         h->setSpacing(0);

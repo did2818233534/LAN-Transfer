@@ -29,6 +29,7 @@ int main() {
         };
         if (index == 2)
             until([&] { return initial == 2; });
+        step({{"op","avatar"},{"value",std::to_string(index)}});
         step({{"op","pair"},{"password","group-test"}});
         if (index != 2) {
             until([&] { return ui.value("online",0) == 1; });
@@ -39,8 +40,19 @@ int main() {
         until([&] { return ready == 3; });
         step({{"op","post"},{"text",std::to_string(index)}});
         until([&] { return ui["rows"].size() >= 3; });
+        auto match = [&](int offset) {
+            for (auto &m:ui["rows"]) {
+                if (m.value("mine",false)) continue;
+                if (ui["avatars"].value(str(m,"peer"),"") != std::to_string(std::stoi(str(m,"text"))+offset))
+                    return false;
+            }
+            return true;
+        };
+        until([&]{return match(0);});
         ++texts;
         until([&] { return texts == 3; });
+        step({{"op","avatar"},{"value",std::to_string(index+3)}});
+        until([&]{return match(3);});
         if (!index) {
             step({{"op","post"},{"source",utf(root/"sample")},{"name","sample.bin"},{"size",payload.size()}});
             until([&] { return !ui["rows"].back().value("pending",true) && received == 2; });

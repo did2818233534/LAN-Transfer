@@ -254,6 +254,7 @@ class MainActivity: Activity() {
         val follow=adapter.selected.isEmpty() && !chat.canScrollVertically(1)
         val delta=a.length()-adapter.count
         val position=pendingView ?: ChatPosition.capture(chat,adapter)
+        adapter.avatars=m.optJSONObject("avatars") ?: Msg()
         adapter.rows.clear()
         for(i in 0 until a.length())adapter.rows.add(a.getJSONObject(i))
         older.visibility=if(m.optBoolean("older"))View.VISIBLE else View.GONE

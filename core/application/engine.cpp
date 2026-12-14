@@ -69,7 +69,12 @@ void Engine::post(J m) {
 }
 void Engine::command(const J &j) {
     S op = str(j, "op"), id = str(j, "id");
-    if (op == "pair") {
+    if (op == "avatar") {
+        if (store.setAvatar(identity.id(),str(j,"value"))) {
+            for (auto &[_,s] : sessions) s.avatarPending=true;
+            dirty=true;
+        }
+    } else if (op == "pair") {
         check(Clock::now() >= cooldown, "请稍后再试");
         disconnect("正在查找设备…");
         auto link = std::make_unique<Link>();
@@ -129,7 +134,12 @@ void Engine::command(const J &j) {
 }
 J Engine::snapshot() {
     J rows = store.history(visible);
+    J avatars = J::object();
     for (auto &m : rows) {
+        if (!m.value("mine",false)) {
+            auto peer = str(m,"peer");
+            if (!avatars.contains(peer)) avatars[peer]=store.avatar(peer);
+        }
         for (auto &[key, session] : sessions) {
             for (auto *tab : {&session.down, &session.up}) {
                 for (auto &[_, p] : *tab) {
@@ -140,7 +150,7 @@ J Engine::snapshot() {
             }
         }
     }
-    return {{"rows", rows},
+    return {{"rows", rows}, {"avatars",avatars}, {"avatar",store.avatar(identity.id())},
             {"status", status},
             {"peer", sessions.empty() ? "" : sessions.begin()->first},
             {"online", sessions.size()},

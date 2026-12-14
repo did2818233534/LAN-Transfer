@@ -40,22 +40,22 @@ private fun Activity.vendorPicker(images:Boolean):Intent? {
     return pick.setClassName(target.packageName,target.name)
 }
 
-fun Activity.pickAttachment(images:Boolean,systemOnly:Boolean=false) {
+fun Activity.pickAttachment(images:Boolean,systemOnly:Boolean=false,avatar:Boolean=false) {
     val choices = buildList {
         if (!systemOnly) vendorPicker(images)?.let { add(it) }
         if (images && Build.VERSION.SDK_INT >= 33) {
             add(Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
-                .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,MediaStore.getPickImagesMaxLimit()))
+                .apply { if(!avatar) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,MediaStore.getPickImagesMaxLimit()) })
         }
         add(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType(if (images) "image/*" else "*/*"))
     }
     for (intent in choices) {
         intent.putExtra(Intent.EXTRA_LOCAL_ONLY,true)
-            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,!avatar)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         try {
-            startActivityForResult(intent,if(systemOnly) 3 else 1)
+            startActivityForResult(intent,if(avatar) 4 else if(systemOnly) 3 else 1)
             return
         } catch (_:ActivityNotFoundException) {
             continue

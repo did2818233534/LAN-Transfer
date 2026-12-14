@@ -59,6 +59,10 @@ void Engine::poll(Session &s) {
         process(s, b);
     });
     if (s.link->out.size() < 524288) {
+        if (s.avatarPending) {
+            s.send({{"op","ping"},{"avatar",store.avatar(identity.id())}});
+            s.avatarPending=false;
+        }
         if (s.more) {
             J m = store.next(s.link->peer, s.cursor);
             s.more = !m.is_null();
@@ -85,6 +89,7 @@ void Engine::process(Session &s, const S &data) {
     J j = J::parse(data);
     S op = str(j, "op"), id = str(j, "id");
     if (op == "ping") {
+        if (j.contains("avatar") && store.setAvatar(s.link->peer,str(j,"avatar"))) dirty=true;
         if (listener && j.contains("hint") && j["hint"].is_string()) {
             auto now = Clock::now();
             if (now >= s.hintWindow) {

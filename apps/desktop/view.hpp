@@ -33,6 +33,8 @@ class MessageList : public QListWidget {
 class Window : public QWidget {
     Runtime runtime;
     QSettings settings;
+    QPixmap portrait(Text key, int side);
+    void chooseAvatar();
     void setupTray(QHBoxLayout *bar);
     void closeEvent(QCloseEvent *event) override;
     QLabel *indicator = new QLabel;

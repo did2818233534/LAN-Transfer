@@ -8,6 +8,22 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 
 class SettingsActivity:Activity() {
+    private lateinit var portrait:LinearLayout
+    private fun showAvatar(value:String) {
+        portrait.removeAllViews()
+        portrait.addView(avatarView(value),dp(44),dp(44))
+    }
+    private fun updateAvatar(value:String) {
+        Native.get(this).submit(org.json.JSONObject().put("op","avatar").put("value",value))
+        showAvatar(value)
+    }
+    override fun onActivityResult(code:Int,result:Int,data:android.content.Intent?) {
+        super.onActivityResult(code,result,data)
+        if(code==4 && result==RESULT_OK) {
+            val uri=data?.data ?: data?.clipData?.getItemAt(0)?.uri ?: return
+            importAvatar(uri,::updateAvatar)
+        }
+    }
     override fun onCreate(state:Bundle?) {
         if (darkMode) setTheme(android.R.style.Theme_Material_NoActionBar)
         super.onCreate(state)
@@ -41,13 +57,18 @@ class SettingsActivity:Activity() {
                 setPadding(dp(10),dp(18),0,dp(4))
             })
         }
-        fun row(title:String,value:String="",action:()->Unit) {
+        fun row(title:String,value:String="",photo:Boolean=false,action:()->Unit) {
             val item=LinearLayout(this).apply {
                 gravity=Gravity.CENTER_VERTICAL
                 background=panel("#FFFFFF",15)
                 minimumHeight=dp(60)
                 setPadding(dp(18),dp(10),dp(14),dp(10))
                 add(label(title,16),1f)
+                if(photo) {
+                    portrait=LinearLayout(context)
+                    addView(portrait)
+                    showAvatar(native.last?.optString("avatar") ?: "0")
+                }
                 if(value.isNotEmpty()) add(label(value,14,"#607482"))
                 addView(android.widget.ImageView(context).apply {
                     setImageResource(resources.getIdentifier("ic_back","drawable",packageName))
@@ -58,6 +79,7 @@ class SettingsActivity:Activity() {
             }
             body.addView(item,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         }
+        row("我的头像",photo=true) { chooseAvatar(::updateAvatar) }
         section("设备连接")
         row(if(pairing.saved) "更换配对码" else "设置配对码") { pairing.edit() }
         if(native.last?.optBoolean("active")!=true) row("手动连接") { pairing.manual() }

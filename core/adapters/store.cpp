@@ -6,6 +6,7 @@ Store::Store(fs::path root) {
     query("CREATE TABLE IF NOT EXISTS history(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE,peer "
           "TEXT,pending INTEGER,body TEXT)");
     query("CREATE INDEX IF NOT EXISTS outbox ON history(pending,peer,seq)");
+    query("CREATE TABLE IF NOT EXISTS avatars(peer TEXT PRIMARY KEY,value TEXT NOT NULL)");
     query("CREATE TABLE IF NOT EXISTS seen(peer TEXT,id TEXT,PRIMARY KEY(peer,id))");
 }
 J Store::query(const S &sql, std::initializer_list<S> args) {
@@ -25,6 +26,21 @@ J Store::query(const S &sql, std::initializer_list<S> args) {
     }
     check(code == SQLITE_DONE, sqlite3_errmsg(db));
     return rows;
+}
+S Store::avatar(const S &peer) {
+    auto rows = query("SELECT value FROM avatars WHERE peer=?", {peer});
+    if (!rows.empty()) return rows[0][0].get<S>();
+    // The public identity is random and stable across restarts.
+    return std::to_string(peer.empty() ? 0 : S("0123456789abcdef").find(peer.front()) % 6);
+}
+bool Store::setAvatar(const S &peer, const S &value) {
+    bool preset = value.size()==1 && value[0]>='0' && value[0]<='5';
+    bool jpeg = value.starts_with("/9j/") && value.size()<=32768 && value.size()%4==0 &&
+        value.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")==S::npos;
+    check(preset || jpeg, "头像格式无效");
+    if (avatar(peer)==value) return false;
+    query("INSERT OR REPLACE INTO avatars(peer,value) VALUES(?,?)", {peer,value});
+    return true;
 }
 void Store::put(const J &m) {
     query("INSERT INTO history(id,peer,pending,body) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET "

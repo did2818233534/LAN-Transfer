@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LANTransfer VERSION 0.5.7 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
+project(LANTransfer VERSION 0.6.0 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -47,6 +47,7 @@ if(NEAR_DESKTOP)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets Network)
     add_executable(Near WIN32
         apps/desktop/main.cpp
+        apps/desktop/avatar.cpp
         apps/desktop/tray.cpp
         apps/desktop/theme.cpp
         apps/desktop/selection.cpp

@@ -14,6 +14,7 @@ void Window::restore() {
 
 void Window::setupTray(QHBoxLayout *bar) {
     auto options = new QMenu(this);
+    options->addAction("我的头像",this,&Window::chooseAvatar);
     options->addAction("更换配对码", this, [this] { editCode(); });
     auto manual = options->addAction("手动连接", this, [this] {
         QStringList hosts;

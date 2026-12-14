@@ -41,6 +41,7 @@ private fun shorten(text:String, paint:Paint, width:Float):String {
 }
 
 class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): BaseAdapter() {
+    var avatars=Msg()
     val rows=mutableListOf<Msg>()
     val selected=mutableSetOf<String>()
     override fun getCount() = rows.size
@@ -82,7 +83,7 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
                 if(opt.outWidth in 1..256 && opt.outHeight in 1..256)
                     BitmapFactory.decodeByteArray(bytes,0,bytes.size) else null
             }.getOrNull()
-            val limit=available-dp(24)
+            val limit=available-dp(if(mine) 24 else 74)
             val iconHeight = dp(46)
             val iconWidth = iconHeight*4/5
             val gap = dp(10)
@@ -145,10 +146,19 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
                 setPadding(0,dp(6),0,dp(10))
             },LinearLayout.LayoutParams(-1,-2))
         }
-        if (!mine) outer.addView(label("设备 "+m.optString("peer").take(6),12,"#607482").apply {
-            setPadding(0,0,0,dp(4))
-        },LinearLayout.LayoutParams(-2,-2))
-        outer.addView(bubble,LinearLayout.LayoutParams(cardWidth,-2))
+        val column=if(mine) outer else {
+            val peer=m.optString("peer")
+            val line=LinearLayout(ctx)
+            line.addView(avatarView(avatars.optString(peer)),dp(40),dp(40))
+            val content=LinearLayout(ctx).apply {
+                orientation=LinearLayout.VERTICAL
+                addView(label("设备 "+peer.take(6),12,"#607482").apply { setPadding(0,0,0,dp(4)) })
+            }
+            line.add(content,1f,10)
+            outer.addView(line,LinearLayout.LayoutParams(-1,-2))
+            content
+        }
+        column.addView(bubble,LinearLayout.LayoutParams(cardWidth,-2))
         outer.tag=bubble
         if (mine && name.isEmpty() && m.optBoolean("pending"))
             outer.addView(label("待投递",12,"#607482"),LinearLayout.LayoutParams(-2,-2))
