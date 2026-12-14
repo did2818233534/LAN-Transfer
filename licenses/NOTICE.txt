@@ -1,0 +1,16 @@
+Near 0.1.0 test build — third-party components
+
+Qt desktop libraries are dynamically linked and replaceable. For the Qt
+libraries you may modify them or reverse-engineer for debugging modifications.
+Qt 6.8.2 Windows modules QtCore/QtGui/QtWidgets/QtNetwork and platform/image
+plugins, Copyright The Qt Company Ltd. and contributors, LGPL-3.0.
+Source: https://download.qt.io/archive/qt/6.8/6.8.2/submodules/qtbase-everywhere-src-6.8.2.tar.xz
+Ubuntu packages use the distribution's Qt libraries. See their copyright files.
+LLVM libc++ and libunwind: Apache-2.0 WITH LLVM-exception.
+https://github.com/llvm/llvm-project/releases/tag/llvmorg-19.1.7
+BoringSSL 0.20250415.0: see BoringSSL.txt
+https://github.com/google/boringssl/tree/0.20250415.0
+SQLite 3.50.4 is in the public domain. https://sqlite.org/copyright.html
+JSON for Modern C++ v3.12.0, Niels Lohmann, MIT. See json.txt.
+Android: Kotlin standard library 2.1.20, JetBrains and contributors, Apache-2.0.
+https://github.com/JetBrains/kotlin/tree/v2.1.20
