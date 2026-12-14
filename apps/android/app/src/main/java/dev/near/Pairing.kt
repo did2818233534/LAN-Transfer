@@ -7,7 +7,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.text.InputType
 import android.util.Base64
-import android.view.View
+import android.view.Gravity
 import android.view.WindowManager
 import android.widget.*
 import java.security.KeyStore
@@ -55,36 +55,43 @@ class Pairing(private val activity: Activity, private val native: Native) {
         }
         native.submit(JSONObject().put("op","pair").put("password",code).put("ip",ip))
     }
-    fun menu(anchor: View) = PopupMenu(activity, anchor).apply {
-        menu.add(if (saved) "更换配对码" else "设置配对码").setOnMenuItemClickListener { edit(); true }
-        if (native.last?.optBoolean("active") != true)
-            menu.add("手动连接").setOnMenuItemClickListener {
-                val ip = EditText(activity).apply { hint = "对端 IP"; isSingleLine = true }
-                AlertDialog.Builder(activity).setTitle("本机 " + addresses().joinToString()).setView(ip)
-                    .setPositiveButton("连接") { _,_ -> connect(ip.text.toString().trim()) }
-                    .setNegativeButton("取消",null).show()
-                true
-            }
-    }.show()
+    fun manual() {
+        val ip = EditText(activity).apply { hint = "对端 IP"; isSingleLine = true }
+        AlertDialog.Builder(activity).setTitle("本机 " + addresses().joinToString()).setView(ip)
+            .setPositiveButton("连接") { _,_ -> connect(ip.text.toString().trim()) }
+            .setNegativeButton("取消",null).show()
+    }
     fun edit(ip: String = "") = with(activity) {
         val input = EditText(this).apply {
-            hint = "各设备输入相同配对码（8–128 字节）"
+            hint = if(saved) "输入新配对码" else "输入配对码"
+            setTextColor(tone("#203943"))
+            setHintTextColor(tone("#728391"))
+            background=panel("#F6F8FA",12).apply { setStroke(dp(1),tone("#CED9E1")) }
+            setPadding(dp(14),dp(14),dp(14),dp(14))
             textSize = 15f
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSaveEnabled = false
         }
-        val area = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20),dp(10),dp(20),0)
-            if (native.last?.optBoolean("active") == true) addView(label("更换后将断开当前连接",13))
-            val pending = native.last?.optInt("pending") ?: 0
-            if (pending > 0) addView(label("首台连接设备会收到 $pending 条离线消息",13))
-            addView(input)
-        }
-        val dialog = AlertDialog.Builder(this).setTitle(if (saved) "更换配对码" else "设置配对码")
-            .setView(area).setPositiveButton("保存并配对",null).setNegativeButton("取消",null).show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val dialog = SettingsDialog(this,if(saved) "更换配对码" else "设置配对码")
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.put(input,6)
+        fun note(message:String) = dialog.put(label(message,13,"#607482"),8)
+        note("各设备使用相同配对码，长度为 8–128 字节。")
+        if (native.last?.optBoolean("active")==true) note("保存后将断开当前连接。")
+        val pending=native.last?.optInt("pending") ?: 0
+        if (pending>0) note("首台连接设备会收到 $pending 条离线消息。")
+        val save=pill("保存并配对") {}
+        dialog.put(LinearLayout(this).apply {
+            gravity=Gravity.CENTER_VERTICAL
+            add(pill("取消"){dialog.dismiss()}.apply {
+                background=panel("#F6F8FA",12)
+                setTextColor(tone("#284450"))
+            },1f)
+            add(save,1.5f,10)
+        },20)
+        dialog.show()
+        save.setOnClickListener {
             val code = input.text.toString()
             if (code.isBlank() || code.toByteArray().size !in 8..128) {
                 input.error = "请输入 8–128 字节的配对码"

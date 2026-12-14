@@ -11,6 +11,7 @@ import java.util.concurrent.Executors
 import org.json.JSONObject as Msg
 
 class MainActivity: Activity() {
+    private var currentAppearance=0
     private val pairing by lazy { Pairing(this,native) }
     private val native by lazy { Native.get(this) }
     private val files by lazy { Attachments(applicationContext,native) }
@@ -33,6 +34,7 @@ class MainActivity: Activity() {
         setPadding(dp(10),dp(8),dp(10),dp(8))
     }
     override fun onCreate(state:Bundle?) {
+        currentAppearance=appearance
         if (darkMode) setTheme(android.R.style.Theme_Material_NoActionBar)
         super.onCreate(state)
         val root=LinearLayout(this).apply {
@@ -54,7 +56,8 @@ class MainActivity: Activity() {
             addView(dot,LinearLayout.LayoutParams(dp(10),dp(10)))
             add(status,1f,10)
             add(connect,gap=6)
-            add(control("settings","设置") { pairing.menu(it) },gap=6)
+            add(control("settings","设置") { attachments.close()
+                startActivity(Intent(this@MainActivity,SettingsActivity::class.java)) },gap=6)
         })
         fun rule() = root.addView(View(this).apply {
             setBackgroundColor(tone("#DBE3EA"))
@@ -100,6 +103,7 @@ class MainActivity: Activity() {
         }
         root.addView(tools)
         val text=EditText(this).apply {
+            id=android.R.id.input
             setTextColor(tone("#203943"))
             setHintTextColor(tone("#728391"))
             hint="输入消息"
@@ -153,6 +157,12 @@ class MainActivity: Activity() {
             render(it)
         }
         native.last?.let { native.display?.invoke(it) }
+        if (state!=null && adapter.count>0) {
+            val selected=state.getStringArrayList("selected").orEmpty()
+            adapter.selected.addAll(adapter.rows.map { it.getString("id") }.filter { it in selected })
+            refreshSelection()
+            chat.setSelectionFromTop(state.getInt("row"),state.getInt("offset"))
+        }
         if (!native.startupHandled) {
             native.startupHandled = true
             pairing.connect()
@@ -180,6 +190,18 @@ class MainActivity: Activity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) resetExit()
         return super.dispatchTouchEvent(event)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (currentAppearance!=appearance) recreate()
+    }
+
+    override fun onSaveInstanceState(out:Bundle) {
+        out.putStringArrayList("selected",ArrayList(adapter.selected))
+        out.putInt("row",chat.firstVisiblePosition)
+        out.putInt("offset",(chat.getChildAt(0)?.top ?: 0)-chat.paddingTop)
+        super.onSaveInstanceState(out)
     }
 
     override fun onPause() {
@@ -248,6 +270,9 @@ class MainActivity: Activity() {
     private fun toggle(i:Int){
         val id=adapter.rows[i].getString("id")
         if(!adapter.selected.add(id))adapter.selected.remove(id)
+        refreshSelection()
+    }
+    private fun refreshSelection() {
         val show=adapter.selected.isNotEmpty()
         tools.visibility=if(show)View.VISIBLE else View.GONE
         compose.visibility=if(show)View.GONE else View.VISIBLE

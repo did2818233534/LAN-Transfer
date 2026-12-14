@@ -4,8 +4,13 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 
-val Context.darkMode get() =
-    resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+val appearanceNames=listOf("跟随系统","浅色","深色")
+val Context.appearance get() = getSharedPreferences("appearance",0).getInt("mode",0).coerceIn(0,2)
+val Context.darkMode get() = when(appearance) {
+    1 -> false
+    2 -> true
+    else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+}
 
 private val nightColors = mapOf(
     "#F1F5F8" to "#14181D", "#FFFFFF" to "#232A31", "#F6F8FA" to "#191F25",
