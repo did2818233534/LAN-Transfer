@@ -131,7 +131,7 @@ int main(int argc, char **argv) {
     server.listen(name);
     if (!app.arguments().contains("--autostart") &&
         (!app.arguments().contains("--tray") || !QSystemTrayIcon::isSystemTrayAvailable()))
-        w.show();
+        w.showMaximized();
     if (app.arguments().contains("--smoke"))
         QTimer::singleShot(900, &app, &QApplication::quit);
     return app.exec();

@@ -4,8 +4,7 @@
 #include <QSystemTrayIcon>
 
 void Window::restore() {
-    setWindowState(windowState() & ~Qt::WindowMinimized);
-    show();
+    showMaximized();
     raise();
     activateWindow();
 }
