@@ -8,6 +8,8 @@ class Store {
   public:
     explicit Store(fs::path root);
     ~Store() { sqlite3_close(db); }
+    S deviceName(const S &peer);
+    bool setDeviceName(const S &peer, const S &value);
     S avatar(const S &peer);
     bool setAvatar(const S &peer, const S &value);
     J get(const S &id);

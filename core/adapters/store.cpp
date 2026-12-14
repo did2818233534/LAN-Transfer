@@ -6,6 +6,7 @@ Store::Store(fs::path root) {
     query("CREATE TABLE IF NOT EXISTS history(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE,peer "
           "TEXT,pending INTEGER,body TEXT)");
     query("CREATE INDEX IF NOT EXISTS outbox ON history(pending,peer,seq)");
+    query("CREATE TABLE IF NOT EXISTS device_names(peer TEXT PRIMARY KEY,value TEXT NOT NULL)");
     query("CREATE TABLE IF NOT EXISTS avatars(peer TEXT PRIMARY KEY,value TEXT NOT NULL)");
     query("CREATE TABLE IF NOT EXISTS seen(peer TEXT,id TEXT,PRIMARY KEY(peer,id))");
 }
@@ -26,6 +27,22 @@ J Store::query(const S &sql, std::initializer_list<S> args) {
     }
     check(code == SQLITE_DONE, sqlite3_errmsg(db));
     return rows;
+}
+S Store::deviceName(const S &peer) {
+    auto rows=query("SELECT value FROM device_names WHERE peer=?", {peer});
+    return rows.empty() ? S() : rows[0][0].get<S>();
+}
+bool Store::setDeviceName(const S &peer, const S &value) {
+    if (value.size()>128) return false;
+    int count=0;
+    for (unsigned char c:value) {
+        if (c<32 || c==127) return false;
+        if ((c & 0xc0)!=0x80 && ++count>32) return false;
+    }
+    if (deviceName(peer)==value) return false;
+    if (value.empty()) query("DELETE FROM device_names WHERE peer=?", {peer});
+    else query("INSERT OR REPLACE INTO device_names(peer,value) VALUES(?,?)", {peer,value});
+    return true;
 }
 S Store::avatar(const S &peer) {
     auto rows = query("SELECT value FROM avatars WHERE peer=?", {peer});

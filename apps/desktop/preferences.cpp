@@ -2,7 +2,7 @@
 #include <QButtonGroup>
 
 void Window::preferences() {
-    enum { Avatar=2, PairCode, Manual };
+    enum { Avatar=2, PairCode, Manual, DeviceName };
     for (;;) {
         int result;
         {
@@ -26,6 +26,8 @@ void Window::preferences() {
             avatarButton=photo;
             photo->setIcon(QIcon(portrait(state["avatar"].toString(),36)));
             photo->setIconSize({36,36});
+            nameButton=action(row("设备名称"),"",DeviceName);
+            refreshName();
             auto pair=row("设备连接");
             if (!state["active"].toBool()) action(pair,"手动连接",Manual);
             action(pair,"更换配对码",PairCode);
@@ -80,6 +82,7 @@ void Window::preferences() {
             result=panel.exec();
         }
         if (result==Avatar) chooseAvatar();
+        else if (result==DeviceName) editDeviceName();
         else if (result==PairCode) editCode();
         else if (result==Manual) {
             QStringList hosts;

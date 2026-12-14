@@ -57,13 +57,14 @@ class SettingsActivity:Activity() {
                 setPadding(dp(10),dp(18),0,dp(4))
             })
         }
-        fun row(title:String,value:String="",photo:Boolean=false,action:()->Unit) {
+        fun row(title:String,value:String="",photo:Boolean=false,detail:android.widget.TextView?=null,action:()->Unit) {
             val item=LinearLayout(this).apply {
                 gravity=Gravity.CENTER_VERTICAL
                 background=panel("#FFFFFF",15)
                 minimumHeight=dp(60)
                 setPadding(dp(18),dp(10),dp(14),dp(10))
-                add(label(title,16),1f)
+                add(label(title,16),if(detail==null) 1f else 0f)
+                if(detail!=null) add(detail,1f,12)
                 if(photo) {
                     portrait=LinearLayout(context)
                     addView(portrait)
@@ -80,6 +81,19 @@ class SettingsActivity:Activity() {
             body.addView(item,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         }
         row("我的头像",photo=true) { chooseAvatar(::updateAvatar) }
+        var name=native.last?.optString("deviceName").orEmpty()
+        val fallback="设备 "+native.last?.optString("me").orEmpty().take(6)
+        val detail=label(name.ifEmpty { fallback },14,"#607482").apply {
+            gravity=Gravity.END
+            maxLines=1
+            ellipsize=android.text.TextUtils.TruncateAt.END
+        }
+        row("设备名称",detail=detail) {
+            editDeviceName(name) {
+                name=it
+                detail.text=name.ifEmpty { fallback }
+            }
+        }
         section("设备连接")
         row(if(pairing.saved) "更换配对码" else "设置配对码") { pairing.edit() }
         if(native.last?.optBoolean("active")!=true) row("手动连接") { pairing.manual() }

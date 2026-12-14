@@ -26,6 +26,7 @@ void Window::render(Obj s) {
     if (avatarButton && state["avatar"]!=s["avatar"])
         avatarButton->setIcon(QIcon(portrait(s["avatar"].toString(),36)));
     state = s;
+    if (nameButton) refreshName();
     auto color = s["online"].toInt() ? "#10a47c" : s["active"].toBool() ? "#d69621" : "#92a0ab";
     indicator->setStyleSheet(themed(Text("background:%1;border-radius:5px;").arg(color)));
     info->setText(s["status"].toString());
@@ -67,6 +68,8 @@ void Window::render(Obj s) {
         if (!stamp.isEmpty()) caption(stamp,Qt::AlignCenter);
         Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : "设备 " + m["peer"].toString().left(6);
         if (!mine) {
+            auto custom=s["names"].toObject().value(m["peer"].toString()).toString();
+            if (!custom.trimmed().isEmpty()) tag=custom;
             auto sender = new QHBoxLayout;
             sender->setSpacing(px(10));
             stack->addLayout(sender);
@@ -78,7 +81,10 @@ void Window::render(Obj s) {
             stack = new QVBoxLayout;
             stack->setSpacing(px(4));
             sender->addLayout(stack,1);
-            caption(tag,Qt::AlignLeft);
+            auto font=list->font();
+            font.setPixelSize(px(12));
+            caption(QFontMetrics(font).elidedText(tag,Qt::ElideRight,
+                qMax(80,list->viewport()->width()-px(95))),Qt::AlignLeft);
         }
         auto h = new QHBoxLayout;
         stack->addLayout(h);
@@ -172,7 +178,7 @@ void Window::render(Obj s) {
             else if (mine && m["size"].toInteger() > 104857600) sizeText += "  ·  引用原件";
             label(sizeText, 14, muted)->setMaximumWidth(room);
         }
-        bubble->setToolTip(local.toString("yyyy-MM-dd HH:mm:ss") + "    " + tag);
+        bubble->setToolTip(Qt::convertFromPlainText(local.toString("yyyy-MM-dd HH:mm:ss") + "    " + tag));
         if (mine && m["pending"].toBool()) caption(tag,Qt::AlignRight);
         if (name.isEmpty()) card->addLayout(details);
         h->addWidget(bubble);

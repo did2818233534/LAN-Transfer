@@ -41,6 +41,7 @@ private fun shorten(text:String, paint:Paint, width:Float):String {
 }
 
 class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): BaseAdapter() {
+    var names=Msg()
     var avatars=Msg()
     val rows=mutableListOf<Msg>()
     val selected=mutableSetOf<String>()
@@ -152,7 +153,12 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
             line.addView(avatarView(avatars.optString(peer)),dp(40),dp(40))
             val content=LinearLayout(ctx).apply {
                 orientation=LinearLayout.VERTICAL
-                addView(label("设备 "+peer.take(6),12,"#607482").apply { setPadding(0,0,0,dp(4)) })
+                val sender=names.optString(peer).ifBlank { "设备 "+peer.take(6) }
+                addView(label(sender,12,"#607482").apply {
+                    maxLines=1
+                    ellipsize=android.text.TextUtils.TruncateAt.END
+                    setPadding(0,0,0,dp(4))
+                })
             }
             line.add(content,1f,10)
             outer.addView(line,LinearLayout.LayoutParams(-1,-2))

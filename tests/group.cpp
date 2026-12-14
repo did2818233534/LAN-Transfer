@@ -29,6 +29,7 @@ int main() {
         };
         if (index == 2)
             until([&] { return initial == 2; });
+        step({{"op","deviceName"},{"value","测试机"+std::to_string(index)}});
         step({{"op","avatar"},{"value",std::to_string(index)}});
         step({{"op","pair"},{"password","group-test"}});
         if (index != 2) {
@@ -43,6 +44,8 @@ int main() {
         auto match = [&](int offset) {
             for (auto &m:ui["rows"]) {
                 if (m.value("mine",false)) continue;
+                S expected=offset ? "" : "测试机"+str(m,"text");
+                if (ui["names"].value(str(m,"peer"),"missing")!=expected) return false;
                 if (ui["avatars"].value(str(m,"peer"),"") != std::to_string(std::stoi(str(m,"text"))+offset))
                     return false;
             }
@@ -51,6 +54,7 @@ int main() {
         until([&]{return match(0);});
         ++texts;
         until([&] { return texts == 3; });
+        step({{"op","deviceName"},{"value",""}});
         step({{"op","avatar"},{"value",std::to_string(index+3)}});
         until([&]{return match(3);});
         if (!index) {

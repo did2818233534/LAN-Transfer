@@ -69,7 +69,12 @@ void Engine::post(J m) {
 }
 void Engine::command(const J &j) {
     S op = str(j, "op"), id = str(j, "id");
-    if (op == "avatar") {
+    if (op == "deviceName") {
+        if (store.setDeviceName(identity.id(),str(j,"value"))) {
+            for (auto &[_,s] : sessions) s.namePending=true;
+            dirty=true;
+        }
+    } else if (op == "avatar") {
         if (store.setAvatar(identity.id(),str(j,"value"))) {
             for (auto &[_,s] : sessions) s.avatarPending=true;
             dirty=true;
@@ -134,10 +139,11 @@ void Engine::command(const J &j) {
 }
 J Engine::snapshot() {
     J rows = store.history(visible);
-    J avatars = J::object();
+    J avatars = J::object(), names = J::object();
     for (auto &m : rows) {
         if (!m.value("mine",false)) {
             auto peer = str(m,"peer");
+            if (!names.contains(peer)) names[peer]=store.deviceName(peer);
             if (!avatars.contains(peer)) avatars[peer]=store.avatar(peer);
         }
         for (auto &[key, session] : sessions) {
@@ -151,6 +157,7 @@ J Engine::snapshot() {
         }
     }
     return {{"rows", rows}, {"avatars",avatars}, {"avatar",store.avatar(identity.id())},
+            {"names",names},{"deviceName",store.deviceName(identity.id())},
             {"status", status},
             {"peer", sessions.empty() ? "" : sessions.begin()->first},
             {"online", sessions.size()},

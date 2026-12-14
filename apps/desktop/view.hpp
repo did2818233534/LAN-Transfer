@@ -36,6 +36,9 @@ class Window : public QWidget {
     QPixmap portrait(Text key, int side);
     void chooseAvatar();
     QPointer<QPushButton> avatarButton;
+    QPointer<QPushButton> nameButton;
+    void refreshName();
+    void editDeviceName();
     void preferences();
     void addAutostart(QHBoxLayout *row);
     void setupTray(QHBoxLayout *bar);
