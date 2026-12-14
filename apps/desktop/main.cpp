@@ -96,7 +96,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     });
     timer->start(80);
     if (!qApp->arguments().contains("--smoke"))
-        QTimer::singleShot(0, this, [this] { pair(); });
+        QTimer::singleShot(0, this, [this] { pair({},qApp->arguments().contains("--autostart")); });
 }
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -111,6 +111,7 @@ int main(int argc, char **argv) {
     auto name = "near-" + QCryptographicHash::hash(QDir(root).canonicalPath().toUtf8(),
                                                  QCryptographicHash::Sha256).toHex().left(32);
     if (!guard.tryLock()) {
+        if (app.arguments().contains("--autostart")) return 0;
         QLocalSocket client;
         client.connectToServer(name);
         if (client.waitForConnected(500))
@@ -128,7 +129,8 @@ int main(int argc, char **argv) {
         w.restore();
     });
     server.listen(name);
-    if (!app.arguments().contains("--tray") || !QSystemTrayIcon::isSystemTrayAvailable())
+    if (!app.arguments().contains("--autostart") &&
+        (!app.arguments().contains("--tray") || !QSystemTrayIcon::isSystemTrayAvailable()))
         w.show();
     if (app.arguments().contains("--smoke"))
         QTimer::singleShot(900, &app, &QApplication::quit);

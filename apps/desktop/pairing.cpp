@@ -42,14 +42,14 @@ bool credential(const QString &profile, QByteArray &code, bool write) {
 }
 }
 
-void Window::pair(Text ip) {
+void Window::pair(Text ip, bool quiet) {
     QByteArray code;
     auto profile = settings.value("profile").toString();
     if (!profile.isEmpty() && credential(profile, code, false)) {
         startPair(QString::fromUtf8(code), ip);
         return;
     }
-    editCode(ip, !profile.isEmpty());
+    if (!quiet) editCode(ip, !profile.isEmpty());
 }
 
 void Window::startPair(Text code, Text ip) {

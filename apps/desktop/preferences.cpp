@@ -70,6 +70,7 @@ void Window::preferences() {
             refresh();
             for (auto b:{minus,reset,plus}) connect(b,&QPushButton::clicked,&panel,refresh);
             panel.rule();
+            addAutostart(row("开机自启"));
             segments("关闭窗口时",{"收进托盘","直接退出"},settings.value("closeToTray",true).toBool()?0:1,
                 [this](int i){settings.setValue("closeToTray",i==0);settings.sync();});
             for(auto b:panel.findChildren<QPushButton *>()) {

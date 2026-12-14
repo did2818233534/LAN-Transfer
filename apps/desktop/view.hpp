@@ -37,6 +37,7 @@ class Window : public QWidget {
     void chooseAvatar();
     QPointer<QPushButton> avatarButton;
     void preferences();
+    void addAutostart(QHBoxLayout *row);
     void setupTray(QHBoxLayout *bar);
     void closeEvent(QCloseEvent *event) override;
     QLabel *indicator = new QLabel;
@@ -45,7 +46,7 @@ class Window : public QWidget {
     QLineEdit *input = new QLineEdit;
     QPushButton *older, *pairButton;
     Obj state;
-    void pair(Text ip = {});
+    void pair(Text ip = {}, bool quiet = false);
     void editCode(Text ip = {}, bool unavailable = false);
     void startPair(Text code, Text ip);
     void render(Obj s);
