@@ -14,6 +14,7 @@ class Native private constructor(val app: Context) {
     private external fun destroy(handle: Long)
     private var handle = 0L
     private var active = false
+    var startupHandled = false
     var display: ((Msg) -> Unit)? = null
     var last: Msg? = null
     private val poll = object : Runnable {

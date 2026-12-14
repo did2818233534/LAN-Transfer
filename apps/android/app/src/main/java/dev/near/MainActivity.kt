@@ -14,7 +14,7 @@ class MainActivity: Activity() {
     private val pairing by lazy { Pairing(this,native) }
     private val native by lazy { Native.get(this) }
     private val files by lazy { Attachments(applicationContext,native) }
-    private val adapter by lazy { ChatAdapter(this) }
+    private val adapter by lazy { ChatAdapter(this) { id -> send("get",id) } }
     private val io=Executors.newSingleThreadExecutor()
     private lateinit var status:TextView
     private lateinit var chat:ListView
@@ -34,7 +34,7 @@ class MainActivity: Activity() {
             orientation=LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#F3F6F9"))
             setOnApplyWindowInsetsListener { v,w ->
-                v.setPadding(0,w.systemWindowInsetTop,0,w.systemWindowInsetBottom);w
+                v.setPadding(maxOf(v.paddingLeft,w.systemWindowInsetLeft),w.systemWindowInsetTop,maxOf(v.paddingRight,w.systemWindowInsetRight),w.systemWindowInsetBottom);w
             }
         }
         status=label("",15,"#34716B")
@@ -67,8 +67,8 @@ class MainActivity: Activity() {
                         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("互传",m.optString("text")))
                         toast("文本已复制")
                     }
-                    !m.has("source") -> send("get",m.getString("id"))
-                    else -> { exports=listOf(m); export() }
+                    !m.has("source") -> toast("请先点右侧下载")
+                    else -> runCatching { openAttachment(m) }.onFailure { toast("文件不可用或没有可用的应用") }
                 }
             }
         }
@@ -82,7 +82,7 @@ class MainActivity: Activity() {
         }
         root.addView(tools)
         val text=EditText(this).apply {
-            setTextColor(Color.parseColor("#193735"));setHintTextColor(Color.parseColor("#728288"));hint="输入消息";maxLines=5;background=panel("#FFFFFF")
+            setTextColor(Color.parseColor("#193735"));setHintTextColor(Color.parseColor("#728288"));hint="输入消息";maxLines=5;background=panel("#FFFFFF").apply { setStroke(dp(1),Color.parseColor("#AAB8C1")) }
             setPadding(dp(12),dp(8),dp(12),dp(8))
         }
         compose=bar().apply {
@@ -101,6 +101,13 @@ class MainActivity: Activity() {
             },gap=8)
         }
         root.addView(compose)
+        root.addOnLayoutChangeListener { view,l,_,r,_,oldL,_,oldR,_ ->
+            if (r-l != oldR-oldL) {
+                val inset = maxOf(0, (r-l-dp(920))/2)
+                view.setPadding(inset,view.paddingTop,inset,view.paddingBottom)
+                adapter.notifyDataSetChanged()
+            }
+        }
         setContentView(root)
         native.display={
             connect.text=when {
@@ -111,7 +118,10 @@ class MainActivity: Activity() {
             render(it)
         }
         native.last?.let { native.display?.invoke(it) }
-        if (!pairing.saved) pairing.edit()
+        if (!native.startupHandled) {
+            native.startupHandled = true
+            pairing.connect()
+        }
     }
     private fun render(m:Msg) {
         status.text=m.optString("status")

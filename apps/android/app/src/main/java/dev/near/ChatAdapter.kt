@@ -29,13 +29,20 @@ fun Context.pill(s:String,click:()->Unit) = label(s,14,"#FFFFFF").apply {
 fun LinearLayout.add(v:View,weight:Float=0f,gap:Int=0) {
     addView(v,LinearLayout.LayoutParams(if(weight>0)0 else -2,-2,weight).apply { leftMargin=context.dp(gap) })
 }
-fun typeOf(name:String) = when(val ext=name.substringAfterLast('.',"FILE").uppercase()) {
-    "DOC","DOCX" -> "Word"
-    "XLS","XLSX" -> "Excel"
-    "PPT","PPTX" -> "PPT"
-    else -> ext.take(8)
+private fun shorten(text:String, paint:Paint, width:Float):String {
+    if (paint.measureText(text) <= width) return text
+    val breaks = android.icu.text.BreakIterator.getCharacterInstance().apply { setText(text) }
+    val stem = text.lastIndexOf('.').takeIf { it > 0 } ?: text.length
+    var start = stem
+    repeat(5) { if (start > 0) start = breaks.preceding(start) }
+    while (start < text.length && paint.measureText("..." + text.substring(start)) > width)
+        start = breaks.following(start)
+    val tail = "..." + text.substring(start)
+    val count = paint.breakText(text.take(start),true,maxOf(0f,width-paint.measureText(tail)),null)
+    return text.take(if (breaks.isBoundary(count)) count else breaks.preceding(count)) + tail
 }
-class ChatAdapter(val ctx: Context): BaseAdapter() {
+
+class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): BaseAdapter() {
     val rows=mutableListOf<Msg>()
     val selected=mutableSetOf<String>()
     override fun getCount() = rows.size
@@ -45,19 +52,29 @@ class ChatAdapter(val ctx: Context): BaseAdapter() {
         val m=rows[i]
         val mine=m.optBoolean("mine")
         val chosen=selected.contains(m.getString("id"))
+        val available = (parent.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) -
+            parent.paddingLeft - parent.paddingRight
         val outer=LinearLayout(ctx).apply {
-            gravity=if(mine) Gravity.END else Gravity.START
+            gravity=Gravity.CENTER_VERTICAL or (if(mine) Gravity.END else Gravity.START)
             setPadding(dp(12),dp(5),dp(12),dp(5))
         }
-        val bubble=LinearLayout(ctx).apply {
-            orientation=LinearLayout.VERTICAL
-            background=panel(if(chosen)"#94D0EB" else if(mine)"#CFF3E6" else "#FFFFFF")
-            setPadding(dp(14),dp(11),dp(14),dp(10))
-        }
         val name=m.optString("name")
-        val max=resources.displayMetrics.widthPixels*72/100
-        if(name.isEmpty()) bubble.addView(label(m.getString("text"),17).apply { maxWidth=max })
-        else {
+        val bubble=LinearLayout(ctx).apply {
+            gravity=Gravity.CENTER_VERTICAL
+            background=panel(if(mine && name.isEmpty())"#CFF3E6" else "#FFFFFF",if(name.isEmpty())14 else 8).apply {
+                setStroke(dp(if(chosen) 2 else 1),Color.parseColor(
+                    if(chosen)"#16896F" else if(mine && name.isEmpty())"#94CABC" else "#C6CFD6"))
+            }
+            setPadding(dp(10),dp(9),dp(10),dp(9))
+        }
+        val pending = !mine && name.isNotEmpty() && !m.has("source") && !m.has("progress")
+        val details = LinearLayout(ctx).apply { orientation=LinearLayout.VERTICAL }
+        val summary = label("",12,"#566773")
+
+        var cardWidth = -2
+        if(name.isEmpty()) {
+            details.addView(label(m.getString("text"),17).apply { maxWidth=minOf(available*72/100,dp(520)) })
+        } else {
             val thumb=m.optString("thumb")
             val image=runCatching {
                 val bytes=Base64.decode(thumb,Base64.DEFAULT)
@@ -66,26 +83,71 @@ class ChatAdapter(val ctx: Context): BaseAdapter() {
                 if(opt.outWidth in 1..256 && opt.outHeight in 1..256)
                     BitmapFactory.decodeByteArray(bytes,0,bytes.size) else null
             }.getOrNull()
-            if(image!=null) bubble.addView(ImageView(ctx).apply {
-                setImageBitmap(image); adjustViewBounds=true;maxWidth=minOf(max,dp(200));maxHeight=dp(180)
-            })
-            else bubble.addView(label(typeOf(name),13,"#FFFFFF").apply {
-                setPadding(dp(8),dp(4),dp(8),dp(4))
-                background=panel(if(typeOf(name)=="Word")"#3065BF" else "#437D89",6)
-            })
-            bubble.addView(label(name,16).apply { maxWidth=max; setPadding(0,dp(5),0,0) })
-            val action=when {
-                m.has("progress") -> "传输 ${m.optInt("progress")}% · 点击取消"
-                !mine && !m.has("source") -> "接收 ↓"
-                mine && m.optLong("size")>104857600 -> "引用原件"
-                else -> "已保存"
+            val limit=available-dp(24)
+            val iconHeight = dp(46)
+            val iconWidth = iconHeight*4/5
+            val gap = dp(10)
+            val padding = bubble.paddingLeft + bubble.paddingRight
+            val fileArea = dp(48)
+            cardWidth = minOf(limit, (available*0.60f).toInt().coerceIn(dp(232),dp(268)))
+            fun artwork(child:View):FrameLayout = FrameLayout(ctx).apply {
+                addView(child, FrameLayout.LayoutParams(if(image==null) iconWidth else -1,
+                    if(image==null) iconHeight else -1,Gravity.CENTER))
+                if (pending && selected.isEmpty()) {
+                    addView(DownloadButton(ctx).apply {
+                        contentDescription="下载 $name"
+                        setOnClickListener { download(m.getString("id")) }
+                    },FrameLayout.LayoutParams(fileArea,fileArea,Gravity.CENTER))
+                }
             }
-            bubble.addView(label(android.text.format.Formatter.formatFileSize(ctx,m.optLong("size"))+"  ·  "+action,13,"#146D65"))
+            if (image != null) {
+                val scale=minOf(minOf(limit-dp(24),dp(200)).toFloat()/image.width, dp(185).toFloat()/image.height)
+                val w=(image.width*scale).toInt().coerceAtLeast(1)
+                val h=(image.height*scale).toInt().coerceAtLeast(1)
+                cardWidth=maxOf(dp(120),w)+padding
+                details.addView(artwork(ImageView(ctx).apply {
+                    setImageBitmap(image)
+                    scaleType=ImageView.ScaleType.FIT_CENTER
+                }),LinearLayout.LayoutParams(maxOf(w,fileArea),maxOf(h,fileArea)).apply { gravity=Gravity.CENTER_HORIZONTAL; bottomMargin=dp(6) })
+            }
+            val room=cardWidth-padding-(if(image==null) fileArea+gap else 0)
+            details.addView(label(name,17,"#20272D").apply {
+                includeFontPadding=false
+                maxLines=2
+                val first=paint.breakText(name,true,room.toFloat()-2,null)
+                if(first in 1 until name.length) {
+                    val rest=shorten(name.substring(first),paint,room.toFloat()-2)
+                    text=name.take(first)+"\n"+rest
+                }
+                contentDescription=name
+            })
+            val size=android.text.format.Formatter.formatFileSize(ctx,m.optLong("size"))
+            val extra=when {
+                m.has("progress") -> "  ·  ${m.optInt("progress")}%"
+                mine && m.optBoolean("pending") -> "  ·  待投递"
+                mine && m.optLong("size")>104857600 -> "  ·  引用原件"
+                else -> ""
+            }
+            summary.text=size+extra
+            summary.textSize=14f
+            summary.includeFontPadding=false
+            summary.setPadding(0,dp(5),0,0)
+            details.addView(summary)
+            bubble.add(details,1f)
+            if(image==null) bubble.addView(artwork(FileIcon(ctx,name)), LinearLayout.LayoutParams(fileArea,fileArea).apply {
+                leftMargin=gap
+            })
         }
-        val who=if(mine) (if(m.optBoolean("pending")) "待投递" else "已送达") else "设备 "+m.optString("peer").take(6)
-        val ts=SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(Date(m.optLong("time")*1000))
-        bubble.addView(label((if(chosen)"✓  " else "")+"$ts   $who",11,"#526D6A").apply { setPadding(0,dp(6),0,0) })
-        outer.add(bubble)
+        if (name.isEmpty()) {
+            val who=if(mine) (if(m.optBoolean("pending")) "待投递" else "已送达") else "设备 "+m.optString("peer").take(6)
+            val ts=SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(Date(m.optLong("time")*1000))
+            summary.text="$ts   $who"
+            summary.setPadding(0,dp(6),0,0)
+            details.addView(summary)
+            bubble.add(details)
+        }
+        outer.addView(bubble,LinearLayout.LayoutParams(cardWidth,-2))
+
         outer
     }
 }

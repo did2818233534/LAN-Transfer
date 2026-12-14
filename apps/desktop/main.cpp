@@ -1,21 +1,24 @@
 #include "view.hpp"
+#include <QShortcut>
 Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/desktop.ini", QSettings::IniFormat) {
     setWindowTitle("互传");
     resize(680, 780);
     setMinimumSize(520, 480);
-    setStyleSheet(R"(
- QWidget { font-size:15px;color:#193735;background:#f3f6f9; }
- QPushButton { background:white;border:1px solid #dae5e4;padding:9px 15px;border-radius:10px; }
- QPushButton:hover { background:#dcf1ee; }
- QPushButton#primary { background:#11665f;color:white;border:none;font-weight:bold; }
- QPushButton#primary:hover { background:#147b71; }
- QLineEdit { background:white;border:1px solid #dce5e4;padding:11px;border-radius:10px; }
- QLineEdit:focus { border:1px solid #269886; }
- QListWidget { border:none; outline:none; }
- QListWidget::item:selected { background:#9ad6ee; border-radius:12px; }
- QMenu::item {padding:8px 18px;}
- QMenu::item:selected { background:#caf0dd; }
- )");
+    zoom = qBound(80, settings.value("zoom", 100).toInt(), 150);
+    theme();
+    resizeDelay.setSingleShot(true);
+    connect(&resizeDelay, &QTimer::timeout, this, [this] {
+        if (!state.isEmpty()) render(state);
+    });
+    list->viewport()->installEventFilter(this);
+    auto shortcut = [this](Text key, int step) {
+        connect(new QShortcut(QKeySequence(key), this), &QShortcut::activated, this,
+                [this, step] { setZoom(step ? zoom + step : 100); });
+    };
+    shortcut("Ctrl++", 10);
+    shortcut("Ctrl+=", 10);
+    shortcut("Ctrl+-", -10);
+    shortcut("Ctrl+0", 0);
     auto v = new QVBoxLayout(this);
     v->setContentsMargins(20, 18, 20, 18);
     v->setSpacing(9);
@@ -27,7 +30,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     auto h = row();
     info->setTextFormat(Qt::PlainText);
     info->setWordWrap(true);
-    info->setStyleSheet("color:#306960;font-weight:600");
+    info->setObjectName("status");
     h->addWidget(info, 1);
     pairButton = button(h, "配对", [this] {
         if (state["active"].toBool())
@@ -39,50 +42,13 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     setupTray(h);
     older = button(row(), "查看更早的消息", [this] { submit({{"op", "older"}}); });
     older->hide();
-    list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    list->setSelectionMode(QAbstractItemView::MultiSelection);
     list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     list->setSpacing(3);
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     list->setContextMenuPolicy(Qt::CustomContextMenu);
     v->addWidget(list);
-    connect(list, &QListWidget::customContextMenuRequested, this, [this](QPoint p) {
-        QMenu menu(this);
-        for (auto op : {"get", "forward", "save", "copy", "cancel", "delete"}) {
-            QMap<Text, Text> names = {{"get", "接收"},      {"forward", "转发"},    {"save", "另存为"},
-                                      {"copy", "复制文本"}, {"cancel", "取消传输"}, {"delete", "删除"}};
-            menu.addAction(names[op], this, [this, op] { act(op); });
-        }
-        menu.exec(list->mapToGlobal(p));
-    });
-    connect(list, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *it) {
-        auto m = it->data(256).toJsonObject();
-        act(m["name"].toString().isEmpty() ? "copy" : m.contains("source") ? "save" : "get");
-    });
-    auto actions = new QWidget;
-    auto toolbar = new QHBoxLayout(actions);
-    toolbar->setContentsMargins(0, 0, 0, 0);
-    toolbar->setSpacing(5);
-    auto receive = button(toolbar, "接收", [this] { act("get"); });
-    button(toolbar, "转发", [this] { act("forward"); });
-    auto save = button(toolbar, "另存为", [this] { act("save"); });
-    auto cancel = button(toolbar, "取消传输", [this] { act("cancel"); });
-    toolbar->addStretch();
-    button(toolbar, "删除", [this] { act("delete"); });
-    v->addWidget(actions);
-    actions->hide();
-    connect(list, &QListWidget::itemSelectionChanged, this, [=, this] {
-        bool canReceive = false, canSave = false, transferring = false;
-        for (auto item : list->selectedItems()) {
-            auto m = item->data(256).toJsonObject();
-            canReceive |= !m["name"].toString().isEmpty() && !m.contains("source") && !m.contains("progress");
-            canSave |= m["name"].toString().isEmpty() || m.contains("source");
-            transferring |= m.contains("progress");
-        }
-        receive->setVisible(canReceive);
-        save->setVisible(canSave);
-        cancel->setVisible(transferring);
-        actions->setVisible(!list->selectedItems().isEmpty());
-    });
+    selection(v);
     h = row();
     button(h, "＋ 文件", [this] { attach(); });
     input->setMaxLength(65536);
@@ -108,8 +74,8 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
             render(QJsonDocument::fromJson(QByteArray::fromStdString(s)).object());
     });
     timer->start(80);
-    if (!settings.contains("profile") && !qApp->arguments().contains("--smoke"))
-        QTimer::singleShot(0, this, [this] { editCode(); });
+    if (!qApp->arguments().contains("--smoke"))
+        QTimer::singleShot(0, this, [this] { pair(); });
 }
 int main(int argc, char **argv) {
     QApplication app(argc, argv);

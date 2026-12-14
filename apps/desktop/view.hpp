@@ -23,13 +23,19 @@ inline QPushButton *button(QBoxLayout *bar, Text t, std::function<void()> fn) {
     QObject::connect(b, &QPushButton::clicked, b, std::move(fn));
     return b;
 }
+class MessageList : public QListWidget {
+    // Only explicit multi-select actions may change the selection.
+    QItemSelectionModel::SelectionFlags selectionCommand(const QModelIndex &, const QEvent *) const override {
+        return QItemSelectionModel::NoUpdate;
+    }
+};
 class Window : public QWidget {
     Runtime runtime;
     QSettings settings;
     void setupTray(QHBoxLayout *bar);
     void closeEvent(QCloseEvent *event) override;
     QLabel *info = new QLabel;
-    QListWidget *list = new QListWidget;
+    QListWidget *list = new MessageList;
     QLineEdit *input = new QLineEdit;
     QPushButton *older, *pairButton;
     Obj state;
@@ -38,7 +44,16 @@ class Window : public QWidget {
     void startPair(Text code, Text ip);
     void render(Obj s);
     void attach();
-    void act(Text op);
+    bool multi = false;
+    int zoom = 100;
+    int px(int size) const { return qRound(size * zoom / 100.); }
+    QTimer resizeDelay;
+    void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *obj, QEvent *event) override;
+    void setZoom(int percent);
+    void theme();
+    void selection(QVBoxLayout *layout);
+    void act(Text op, Obj single = {});
     void submit(Obj j) { runtime.submit(QJsonDocument(j).toJson(QJsonDocument::Compact).toStdString()); }
 
   public:

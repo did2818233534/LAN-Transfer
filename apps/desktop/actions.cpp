@@ -16,12 +16,13 @@ void Window::attach() {
         submit(m);
     }
 }
-void Window::act(Text op) {
+void Window::act(Text op, Obj single) {
     QList<Obj> todo;
-    for (auto item : list->selectedItems())
+    if (!single.isEmpty()) todo << single;
+    else for (auto item : list->selectedItems())
         todo << item->data(256).toJsonObject();
     if (todo.isEmpty()) {
-        info->setText("请选择消息 · 按 Ctrl 或 Shift 多选");
+        info->setText("请先选择消息");
         return;
     }
     if (op == "delete" &&

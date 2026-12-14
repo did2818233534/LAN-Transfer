@@ -23,6 +23,10 @@ void Window::setupTray(QHBoxLayout *bar) {
         if (!ip.isEmpty()) pair(ip);
     });
     connect(options, &QMenu::aboutToShow, this, [this, manual] { manual->setEnabled(!state["active"].toBool()); });
+    auto scale = options->addMenu("界面缩放");
+    scale->addAction("放大    Ctrl++", this, [this] { setZoom(zoom + 10); });
+    scale->addAction("缩小    Ctrl+-", this, [this] { setZoom(zoom - 10); });
+    scale->addAction("还原    Ctrl+0", this, [this] { setZoom(100); });
     auto group = new QActionGroup(options);
     const bool hide = settings.value("closeToTray", true).toBool();
     options->addSection("关闭窗口时");

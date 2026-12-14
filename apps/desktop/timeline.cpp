@@ -1,4 +1,26 @@
 #include "view.hpp"
+#include "fileicon.hpp"
+static QString shortName(const QString &text, const QFontMetrics &fm, int width) {
+    if (fm.horizontalAdvance(text) <= width) return text;
+    auto stem = text.lastIndexOf('.');
+    if (stem <= 0) stem = text.size();
+    QTextBoundaryFinder boundaries(QTextBoundaryFinder::Grapheme, text);
+    boundaries.setPosition(stem);
+    for (int i = 0; i < 5 && boundaries.position() > 0; ++i)
+        boundaries.toPreviousBoundary();
+    int start = boundaries.position();
+    while (start < text.size() && fm.horizontalAdvance("..." + text.mid(start)) > width)
+        start = boundaries.toNextBoundary();
+    const auto suffix = "..." + text.mid(start);
+    boundaries.toStart();
+    int end = 0;
+    for (int n = boundaries.toNextBoundary(); n > 0 && n < start; n = boundaries.toNextBoundary()) {
+        if (fm.horizontalAdvance(text.left(n) + suffix) > width) break;
+        end = n;
+    }
+    return text.left(end) + suffix;
+}
+
 void Window::render(Obj s) {
     state = s;
     info->setText(s["status"].toString());
@@ -22,64 +44,110 @@ void Window::render(Obj s) {
         item->setData(256, m);
         auto line = new QWidget;
         auto h = new QHBoxLayout(line);
+        h->setSpacing(0);
         h->setContentsMargins(1, 1, 1, 1);
         if (mine)
             h->addStretch();
         auto bubble = new QWidget;
-        auto color = mine ? "#cff3e6" : "#ffffff";
-        bubble->setStyleSheet(Text("background:%1;border-radius:13px").arg(color));
-        auto v = new QVBoxLayout(bubble);
-        v->setContentsMargins(16, 11, 16, 10);
+        bool outgoingText = mine && m["name"].toString().isEmpty();
+        auto color = outgoingText ? "#cff3e6" : "#ffffff";
+        bubble->setObjectName("bubble");
+
+        bubble->setStyleSheet(Text("QWidget#bubble {background:%1;border:1px solid %2;border-radius:12px;}"
+                                   "QWidget#bubble[chosen=true] {border:2px solid #23b698;}"
+                                   "QLabel {background:transparent;}")
+                                   .arg(color, outgoingText ? "#94cabc" : "#c6cfd6"));
+        auto card = new QHBoxLayout(bubble);
+        card->setContentsMargins(px(10), px(9), px(10), px(9));
+        card->setSpacing(px(10));
+        auto details = new QVBoxLayout;
+        details->setSpacing(px(5));
+        Text ink = "#182e36";
+        Text muted = "#566773";
         auto label = [&](Text t, int size, Text ink) {
             auto l = new QLabel(t);
             l->setTextFormat(Qt::PlainText);
             l->setWordWrap(true);
-            l->setMaximumWidth(qMax(280, int(width() * 0.65)));
-            l->setStyleSheet(Text("color:%1;font-size:%2px").arg(ink).arg(size));
-            v->addWidget(l);
+            l->setMaximumWidth(qMin(520, int(width() * 0.53)));
+            l->setStyleSheet(Text("color:%1;font-size:%2px").arg(ink).arg(px(size)));
+            details->addWidget(l);
             return l;
         };
         Text name = m["name"].toString();
         if (name.isEmpty())
-            label(m["text"].toString(), 16, "#132b30");
+            label(m["text"].toString(), 16, ink);
         else {
             QByteArray bytes = QByteArray::fromBase64(m["thumb"].toString().toLatin1());
             QBuffer b(&bytes);
             b.open(QIODevice::ReadOnly);
             QImageReader r(&b, "JPEG");
-            auto size = r.size();
-            if (size.isValid() && size.width() <= 256 && size.height() <= 256) {
-                auto p = QPixmap::fromImage(r.read());
-                if (!p.isNull())
-                    label("", 14, "#000")
-                        ->setPixmap(p.scaled(200, 175, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+            auto size = bytes.isEmpty() ? QSize() : r.size();
+            QPixmap preview;
+            if (size.isValid() && size.width() <= 256 && size.height() <= 256)
+                preview = QPixmap::fromImage(r.read());
+            int iconWidth = px(36);
+            int room = qMin(px(170), list->viewport()->width() - px(100));
+            int cardWidth = room + iconWidth + card->spacing() + card->contentsMargins().left()*2 + 2;
+            auto overlay = [&](QWidget *target) {
+                if (mine || m.contains("source") || m.contains("progress")) return;
+                auto download = new DownloadButton(target, px(27));
+                download->setAccessibleName("下载 " + name);
+                auto center = new QHBoxLayout(target);
+                center->setContentsMargins(0,0,0,0);
+                center->addWidget(download,0,Qt::AlignCenter);
+                connect(download, &QAbstractButton::clicked, this, [this, id] {
+                    if (!multi) submit({{"op", "get"}, {"id", id}});
+                });
+            };
+            auto title = label(name, 17, ink);
+            title->setWordWrap(false);
+            title->ensurePolished();
+            auto fm = title->fontMetrics();
+            if (preview.isNull()) {
+                bubble->setFixedWidth(cardWidth);
+                title->setFixedWidth(room);
+                if (fm.horizontalAdvance(name) > room) {
+                    auto first = fm.elidedText(name, Qt::ElideRight, room);
+                    if (first.endsWith(QChar(0x2026))) first.chop(1);
+                    title->setText(first + "\n" + shortName(name.mid(first.size()), fm, room));
+                }
+                card->addLayout(details, 1);
+                auto icon = new FileIcon(name);
+                icon->setFixedSize(iconWidth, px(45));
+                overlay(icon);
+                card->addWidget(icon, 0, Qt::AlignVCenter);
             } else {
-                Text ext = QFileInfo(name).suffix().toUpper();
-                if (ext == "DOC" || ext == "DOCX")
-                    ext = "Word";
-                if (ext == "XLSX" || ext == "XLS")
-                    ext = "Excel";
-                if (ext == "PPTX")
-                    ext = "PPT";
-                label(ext.isEmpty() ? "FILE" : ext.left(10), 13, "#fff")
-                    ->setStyleSheet(
-                        "background:#3567ab;color:white;padding:5px;border-radius:5px;font-weight:bold");
+                auto image = preview.scaled(px(200), px(185), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                auto photo = new QLabel;
+                photo->setPixmap(image);
+                photo->setMinimumSize(px(32),px(32));
+                photo->setAlignment(Qt::AlignCenter);
+                overlay(photo);
+                room = qMax(px(120), image.width());
+                title->setText(shortName(name, fm, room));
+                details->insertWidget(0,photo,0,Qt::AlignCenter);
+                card->addLayout(details);
             }
-            label(name, 16, "#163739");
-            Text action = m.contains("progress")  ? Text("传输 %1%").arg(m["progress"].toInt())
-                          : !m.contains("source") ? "双击接收"
-                          : mine && m["size"].toInteger() > 104857600 ? "引用原件"
-                                                                      : "已保存";
-            label(QLocale().formattedDataSize(m["size"].toInteger()) + "   ·   " + action, 13, "#146d65");
+            title->setToolTip(name);
+            auto sizeText = QLocale().formattedDataSize(m["size"].toInteger());
+            if (m.contains("progress")) sizeText += Text("  ·  %1%").arg(m["progress"].toInt());
+            else if (mine && m["size"].toInteger() > 104857600) sizeText += "  ·  引用原件";
+            label(sizeText, 14, muted)->setMaximumWidth(room);
         }
         Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : "设备 " + m["peer"].toString().left(6);
-        label(QDateTime::fromSecsSinceEpoch(m["time"].toInteger()).toString("MM/dd HH:mm") + "    " + tag, 12,
-              "#53706c");
+        auto stamp = QDateTime::fromSecsSinceEpoch(m["time"].toInteger()).toString("MM/dd HH:mm");
+        if (name.isEmpty()) label(stamp + "    " + tag, 12, muted);
+        else {
+            bubble->setToolTip(stamp + "    " + tag);
+            if (mine && m["pending"].toBool()) label(tag, 12, muted);
+            if (!mine && s["online"].toInt() > 1) label(tag, 12, muted);
+        }
+        if (name.isEmpty()) card->addLayout(details);
         h->addWidget(bubble);
         if (!mine)
             h->addStretch();
         line->setStyleSheet("background:transparent");
-        line->setAttribute(Qt::WA_TransparentForMouseEvents);
+
         item->setSizeHint(line->sizeHint());
         list->setItemWidget(item, line);
         item->setSelected(selected.contains(id));
