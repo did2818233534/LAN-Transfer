@@ -48,7 +48,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     connect(list, &QListWidget::customContextMenuRequested, this, [this](QPoint p) {
         QMenu menu(this);
         for (auto op : {"get", "forward", "save", "copy", "cancel", "delete"}) {
-            QMap<Text, Text> names = {{"get", "接收"},      {"forward", "发回"},    {"save", "另存为"},
+            QMap<Text, Text> names = {{"get", "接收"},      {"forward", "转发"},    {"save", "另存为"},
                                       {"copy", "复制文本"}, {"cancel", "取消传输"}, {"delete", "删除"}};
             menu.addAction(names[op], this, [this, op] { act(op); });
         }
@@ -63,7 +63,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     toolbar->setContentsMargins(0, 0, 0, 0);
     toolbar->setSpacing(5);
     auto receive = button(toolbar, "接收", [this] { act("get"); });
-    button(toolbar, "发回", [this] { act("forward"); });
+    button(toolbar, "转发", [this] { act("forward"); });
     auto save = button(toolbar, "另存为", [this] { act("save"); });
     auto cancel = button(toolbar, "取消传输", [this] { act("cancel"); });
     toolbar->addStretch();
@@ -108,6 +108,8 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
             render(QJsonDocument::fromJson(QByteArray::fromStdString(s)).object());
     });
     timer->start(80);
+    if (!settings.contains("profile") && !qApp->arguments().contains("--smoke"))
+        QTimer::singleShot(0, this, [this] { editCode(); });
 }
 int main(int argc, char **argv) {
     QApplication app(argc, argv);

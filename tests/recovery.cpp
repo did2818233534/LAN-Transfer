@@ -30,6 +30,15 @@ int main() {
         cursor = 0;
         auto retry = s.next(b, cursor);
         check(str(retry, "id") == y && s.next(b, cursor).is_null(), "lost retry");
+        auto group = uid();
+        s.put({{"id", group}, {"peer", "*"}, {"pending", true}, {"recipients", {{a, true}, {b, false}}}});
+        cursor = 0;
+        check(str(s.next(a, cursor), "id") == group, "missing group retry");
+        check(s.next(b, cursor).is_null());
+        cursor = 0;
+        check(str(s.next(b, cursor), "id") == y && s.next(b, cursor).is_null(), "replayed to acknowledged peer");
+        cursor = 0;
+        check(str(s.next(c, cursor), "id") == z && s.next(c, cursor).is_null(), "sent group history to new peer");
         check(r.received(a, y) && r.get(y).is_null(), "deleted message resurrected");
     }
     fs::remove_all(root);

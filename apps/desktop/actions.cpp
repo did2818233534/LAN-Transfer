@@ -1,56 +1,5 @@
 #include "view.hpp"
 #include <QNetworkDatagram>
-void Window::pair() {
-    QDialog d(this);
-    d.setWindowTitle("局域网配对");
-    d.setMinimumWidth(400);
-    auto box = new QVBoxLayout(&d);
-    QStringList hosts;
-    for (auto a : QNetworkInterface::allAddresses())
-        if (a.protocol() == QAbstractSocket::IPv4Protocol && !a.isLoopback())
-            hosts << a.toString();
-    if (int n = state["pending"].toInt(); n > 0)
-        box->addWidget(new QLabel(Text("连接后发送 %1 条待投递消息").arg(n)));
-    auto password = new QLineEdit;
-    password->setEchoMode(QLineEdit::Password);
-    password->setPlaceholderText("相同密码（8–128 字节）");
-    box->addWidget(password);
-    auto ip = new QLineEdit;
-    ip->setPlaceholderText("对端 IP（可选）");
-    auto local = new QLabel("本机  " + hosts.join("   "));
-    local->setWordWrap(true);
-    button(box, "手动连接", [=] {
-        ip->setVisible(ip->isHidden());
-        local->setVisible(!ip->isHidden());
-        if (ip->isHidden())
-            ip->clear();
-    });
-    box->addWidget(local);
-    box->addWidget(ip);
-    local->hide();
-    ip->hide();
-    password->setFocus();
-    auto error = new QLabel("密码需 8–128 字节，英文或数字至少 8 位");
-    error->setStyleSheet("color:#ad382e;font-size:13px");
-    error->hide();
-    box->addWidget(error);
-    connect(password, &QLineEdit::textEdited, error, &QWidget::hide);
-    auto start = button(box, "开始配对", [&] {
-        auto bytes = password->text().toUtf8().size();
-        if (bytes < 8 || bytes > 128) {
-            error->show();
-            password->setFocus();
-            return;
-        }
-        d.accept();
-    });
-    start->setObjectName("primary");
-    start->setDefault(true);
-    if (d.exec() == QDialog::Accepted) {
-        info->setText("正在配对…");
-        submit({{"op", "pair"}, {"ip", ip->text().trimmed()}, {"password", password->text()}});
-    }
-}
 void Window::attach() {
     for (auto file : QFileDialog::getOpenFileNames(this, "选择文件")) {
         QFileInfo f(file);

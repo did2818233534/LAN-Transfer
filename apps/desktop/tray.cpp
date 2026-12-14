@@ -1,4 +1,5 @@
 #include "view.hpp"
+#include <QInputDialog>
 #include <QActionGroup>
 #include <QCloseEvent>
 #include <QSystemTrayIcon>
@@ -12,6 +13,16 @@ void Window::restore() {
 
 void Window::setupTray(QHBoxLayout *bar) {
     auto options = new QMenu(this);
+    options->addAction("更换配对码", this, [this] { editCode(); });
+    auto manual = options->addAction("手动连接", this, [this] {
+        QStringList hosts;
+        for (auto a : QNetworkInterface::allAddresses())
+            if (a.protocol() == QAbstractSocket::IPv4Protocol && !a.isLoopback())
+                hosts << a.toString();
+        auto ip = QInputDialog::getText(this, "手动连接", "本机 " + hosts.join("  ") + "\n对端 IP").trimmed();
+        if (!ip.isEmpty()) pair(ip);
+    });
+    connect(options, &QMenu::aboutToShow, this, [this, manual] { manual->setEnabled(!state["active"].toBool()); });
     auto group = new QActionGroup(options);
     const bool hide = settings.value("closeToTray", true).toBool();
     options->addSection("关闭窗口时");

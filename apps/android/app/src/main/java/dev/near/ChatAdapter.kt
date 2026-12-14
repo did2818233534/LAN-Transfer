@@ -82,7 +82,7 @@ class ChatAdapter(val ctx: Context): BaseAdapter() {
             }
             bubble.addView(label(android.text.format.Formatter.formatFileSize(ctx,m.optLong("size"))+"  ·  "+action,13,"#146D65"))
         }
-        val who=if(mine) (if(m.optBoolean("pending")) "待投递" else "已送达") else ""
+        val who=if(mine) (if(m.optBoolean("pending")) "待投递" else "已送达") else "设备 "+m.optString("peer").take(6)
         val ts=SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(Date(m.optLong("time")*1000))
         bubble.addView(label((if(chosen)"✓  " else "")+"$ts   $who",11,"#526D6A").apply { setPadding(0,dp(6),0,0) })
         outer.add(bubble)

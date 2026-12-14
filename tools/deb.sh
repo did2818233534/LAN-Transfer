@@ -12,10 +12,10 @@ install -Dm644 packaging/linux/near-chat.svg "$dest/usr/share/icons/hicolor/scal
 cp -r licenses "$dest/usr/share/doc/near-chat/"
 cat >"$dest/DEBIAN/control" <<CONTROL
 Package: near-chat
-Version: 0.3.2
+Version: 0.4.0
 Architecture: amd64
 Maintainer: Near project <near@example.invalid>
-Depends: libc6 (>= 2.35), libqt6widgets6 (>= 6.2), libqt6network6 (>= 6.2), qt6-qpa-plugins, libqt6svg6
-Description: Native two-device LAN chat and file transfer
+Depends: libc6 (>= 2.35), libqt6widgets6 (>= 6.2), libqt6network6 (>= 6.2), qt6-qpa-plugins, libqt6svg6, libsecret-tools
+Description: Encrypted LAN group chat and on-demand file transfer
 CONTROL
 dpkg-deb -Zgzip --root-owner-group --build "$dest" build/Near-Ubuntu-amd64.deb

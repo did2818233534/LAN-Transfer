@@ -72,7 +72,7 @@ void Window::render(Obj s) {
                                                                       : "已保存";
             label(QLocale().formattedDataSize(m["size"].toInteger()) + "   ·   " + action, 13, "#146d65");
         }
-        Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : Text{};
+        Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : "设备 " + m["peer"].toString().left(6);
         label(QDateTime::fromSecsSinceEpoch(m["time"].toInteger()).toString("MM/dd HH:mm") + "    " + tag, 12,
               "#53706c");
         h->addWidget(bubble);

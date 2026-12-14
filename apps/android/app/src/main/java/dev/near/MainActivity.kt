@@ -6,11 +6,12 @@ import android.view.*
 import android.widget.*
 import android.content.*
 import android.graphics.Color
-import android.text.InputType
+
 import java.util.concurrent.Executors
 import org.json.JSONObject as Msg
 
 class MainActivity: Activity() {
+    private val pairing by lazy { Pairing(this,native) }
     private val native by lazy { Native.get(this) }
     private val files by lazy { Attachments(applicationContext,native) }
     private val adapter by lazy { ChatAdapter(this) }
@@ -38,13 +39,17 @@ class MainActivity: Activity() {
         }
         status=label("",15,"#34716B")
         val connect=pill("配对") {
-            if(native.last?.optBoolean("active")==true) send("stop") else pairing()
+            if(native.last?.optBoolean("active")==true) send("stop") else pairing.connect()
         }
         root.addView(bar().apply {
             setBackgroundColor(Color.WHITE)
             setPadding(dp(18),dp(10),dp(14),dp(10))
             add(status,1f)
             add(connect)
+            add(label("设置",15,"#11665F").apply {
+                setPadding(dp(14),dp(12),0,dp(12))
+                setOnClickListener { pairing.menu(this) }
+            })
         })
         older=label("查看更早的消息",13).apply {
             gravity=Gravity.CENTER;visibility=View.GONE;setOnClickListener { send("older") }
@@ -69,7 +74,7 @@ class MainActivity: Activity() {
         }
         root.addView(chat,LinearLayout.LayoutParams(-1,0,1f))
         tools=bar().apply {
-            add(pill("发回"){ multi("forward") })
+            add(pill("转发"){ multi("forward") })
             add(pill("另存为"){ exports=chosen();export() },gap=6)
             add(pill("删除"){ AlertDialog.Builder(this@MainActivity).setMessage("删除本机所选消息及私有副本？")
                 .setPositiveButton("删除"){_,_->multi("delete")}.setNegativeButton("取消",null).show() },gap=6)
@@ -106,6 +111,7 @@ class MainActivity: Activity() {
             render(it)
         }
         native.last?.let { native.display?.invoke(it) }
+        if (!pairing.saved) pairing.edit()
     }
     private fun render(m:Msg) {
         status.text=m.optString("status")
@@ -151,47 +157,6 @@ class MainActivity: Activity() {
                 toast("已导出 ${todo.size-failed.size} 项"+if(failed.isEmpty())"" else "，失败或未接收 ${failed.size} 项")
             }
         }
-    }
-    private fun pairing(){
-        val ip=EditText(this).apply { hint="对端 IP（可选）";isSingleLine=true }
-        val pass=EditText(this).apply {
-            hint="相同密码（8–128 字节）";isSingleLine=true
-            inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        val v=LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),0)
-            val pending=native.last?.optInt("pending") ?: 0
-            if(pending>0) addView(label("连接后发送 $pending 条待投递消息",13))
-            addView(pass)
-            val details=label("本机 "+addresses().joinToString(),13)
-            ip.visibility=View.GONE
-            details.visibility=View.GONE
-            addView(label("手动连接",14,"#11665F").apply {
-                setPadding(0,dp(12),0,dp(12))
-                setOnClickListener {
-                    ip.visibility=if(ip.visibility==View.GONE)View.VISIBLE else View.GONE
-                    details.visibility=ip.visibility
-                    if(ip.visibility==View.GONE)ip.setText("")
-                }
-            })
-            addView(details)
-            addView(ip)
-        }
-        val dialog=AlertDialog.Builder(this).setTitle("设备配对").setView(v)
-            .setPositiveButton("开始配对",null).setNegativeButton("取消",null).show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val secret=pass.text.toString()
-            if(secret.toByteArray().size !in 8..128) {
-                pass.error="密码需 8–128 字节，英文或数字至少 8 位"
-                pass.requestFocus()
-            } else {
-                status.text="正在配对…"
-                native.submit(Msg().put("op","pair").put("ip",ip.text.toString().trim()).put("password",secret))
-                dialog.dismiss()
-            }
-        }
-        pass.requestFocus()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
     }
     override fun onDestroy() { native.display=null;io.shutdown();super.onDestroy() }
 }

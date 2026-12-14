@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LANTransfer VERSION 0.3.2 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
+project(LANTransfer VERSION 0.4.0 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -20,6 +20,7 @@ add_library(nearcore STATIC
     core/adapters/link.cpp
     core/adapters/store.cpp
     core/application/engine.cpp
+    core/application/sessions.cpp
     core/application/transfer.cpp)
 target_include_directories(nearcore PUBLIC core ${VENDOR})
 target_link_libraries(nearcore PUBLIC db ssl crypto)
@@ -47,6 +48,7 @@ if(NEAR_DESKTOP)
     add_executable(Near WIN32
         apps/desktop/main.cpp
         apps/desktop/tray.cpp
+        apps/desktop/pairing.cpp
         apps/desktop/runtime.cpp
         apps/desktop/actions.cpp
         apps/desktop/timeline.cpp)
@@ -59,7 +61,7 @@ if(NEAR_DESKTOP)
 endif()
 
 enable_testing()
-foreach(test IN ITEMS pair chat recovery discovery)
+foreach(test IN ITEMS pair chat recovery discovery group)
     add_executable(${test}_test tests/${test}.cpp)
     target_link_libraries(${test}_test PRIVATE nearcore)
     add_test(NAME ${test} COMMAND ${test}_test)

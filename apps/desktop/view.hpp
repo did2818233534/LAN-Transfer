@@ -33,7 +33,9 @@ class Window : public QWidget {
     QLineEdit *input = new QLineEdit;
     QPushButton *older, *pairButton;
     Obj state;
-    void pair();
+    void pair(Text ip = {});
+    void editCode(Text ip = {}, bool unavailable = false);
+    void startPair(Text code, Text ip);
     void render(Obj s);
     void attach();
     void act(Text op);

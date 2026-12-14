@@ -55,7 +55,7 @@ void Link::start(S ip, S password, const Identity &self, int port) {
 #ifndef _WIN32
         setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 #endif
-        check(!bind(fd, (sockaddr *)&addr, sizeof addr) && !listen(fd, 1), "端口已占用");
+        check(!bind(fd, (sockaddr *)&addr, sizeof addr) && !listen(fd, 16), "端口已占用");
         waiting = true;
         if (port == 43721) {
             discovery = socket(AF_INET, SOCK_DGRAM, 0);
@@ -91,7 +91,8 @@ void Link::dial(sockaddr_in addr, const Identity &self) {
     handshake(false, self);
 }
 void Link::adopt(Link &candidate) {
-    shut(fd);
+    if (fd != Fd(-1))
+        shut(fd);
     if (discovery != Fd(-1))
         shut(discovery);
     discovery = -1;
@@ -109,7 +110,7 @@ using AddrLen = int;
 using AddrLen = socklen_t;
 #endif
 
-bool Link::discover(const Identity &self) {
+bool Link::discover(const Identity &self, Link *result) {
     auto now = Clock::now();
     if (now >= nextProbe) {
         S packet = "Near2?" + nonce;
@@ -140,7 +141,7 @@ bool Link::discover(const Identity &self) {
             sendto(discovery, reply.data(), reply.size(), 0, (sockaddr *)&from, n);
         } else if (memcmp(data, "Near2!", 6) != 0)
             continue;
-        if (nonce > token)
+        if (nonce > token || connectedTokens.contains(token))
             continue;
         Link candidate;
         candidate.pass = pass;
@@ -155,12 +156,14 @@ bool Link::discover(const Identity &self) {
         }
         from.sin_port = htons(43721);
         candidate.dial(from, self);
-        adopt(candidate);
+        if (result) result->nonce = token;
+        (result ? result : this)->adopt(candidate);
+        failures = 0;
         return true;
     }
     return false;
 }
-bool Link::acceptPeer(const Identity &self) {
+bool Link::acceptPeer(const Identity &self, Link *result) {
     if (!waiting)
         return false;
     bool automatic = discovery != Fd(-1);
@@ -174,12 +177,13 @@ bool Link::acceptPeer(const Identity &self) {
         Link candidate;
         candidate.fd = accept(fd, (sockaddr *)&addr, &n);
         if (candidate.fd == Fd(-1))
-            return automatic && discover(self);
+            return automatic && discover(self, result);
         if (!local(addr.sin_addr))
             return false;
         candidate.pass = pass;
         candidate.handshake(true, self);
-        adopt(candidate);
+        (result ? result : this)->adopt(candidate);
+        failures = 0;
         return true;
     } catch (const std::exception &e) {
         if (!automatic || ++failures >= 4)

@@ -9,26 +9,24 @@ static fs::path prepare(fs::path dir) {
             fs::remove(p.path());
     return dir;
 }
-Engine::Engine(fs::path dir, OpenUri opener, int p)
-    : home(prepare(dir)), identity(home), store(home), openUri(opener), port(p) {}
+Engine::Engine(fs::path dir, OpenUri opener, int p, uint32_t addr, std::vector<uint32_t> probes)
+    : home(prepare(dir)), identity(home), store(home), openUri(opener), bindIp(addr), targets(std::move(probes)), port(p) {}
 void Engine::disconnect(S reason) {
-    up.clear();
-    down.clear();
-    link.reset();
+    sessions.clear();
+    listener.reset();
     dirty = true;
     status = reason;
-}
-void Engine::joined() {
-    cursor = 0;
-    more = true;
-    dirty = true;
-    status = "已加密连接 · " + peer().substr(0, 8);
-    activity = lastPing = Clock::now();
 }
 void Engine::post(J m) {
     S id = uid();
     m["id"] = id;
-    m["peer"] = peer();
+    m.erase("recipients");
+    m["peer"] = sessions.empty() ? "" : sessions.begin()->first;
+    if (sessions.size() > 1) {
+        m["peer"] = "*";
+        for (auto &[id, session] : sessions)
+            m["recipients"][id] = true;
+    }
     m["pending"] = true;
     m["mine"] = true;
     m["time"] = std::time(nullptr);
@@ -66,18 +64,21 @@ void Engine::post(J m) {
         fs::remove(path(id));
         throw;
     }
-    dirty = more = true;
+    dirty = true;
+    for (auto &[_, session] : sessions) session.more = true;
 }
 void Engine::command(const J &j) {
     S op = str(j, "op"), id = str(j, "id");
     if (op == "pair") {
         check(Clock::now() >= cooldown, "请稍后再试");
         disconnect("正在查找设备…");
-        link = std::make_unique<Link>();
+        auto link = std::make_unique<Link>();
+        link->bindIp = bindIp;
+        link->targets = targets;
         try {
             link->start(str(j, "ip"), str(j, "password"), identity, port);
-            if (!peer().empty())
-                joined();
+            if (link->waiting) listener = std::move(link);
+            else joined(std::move(link));
         } catch (...) {
             link.reset();
             cooldown = Clock::now() + std::chrono::seconds(2);
@@ -96,23 +97,28 @@ void Engine::command(const J &j) {
         check(valid(id));
         J m = store.get(id);
         check(!m.is_null(), "消息已删除");
-        if (op == "get")
-            request(m);
-        else if (op == "forward") {
-            check(!peer().empty(), "请先配对");
+        if (op == "get") {
+            auto it = sessions.find(str(m, "peer"));
+            check(it != sessions.end(), "请连接原发送设备");
+            request(it->second, m);
+        } else if (op == "forward") {
+            check(!sessions.empty(), "请先配对");
             check(!m.value("pending", false), "消息仍在发送");
             check(str(m, "name").empty() || !str(m, "source").empty(), "请先接收文件");
             post(m);
         } else if (op == "cancel" || op == "delete") {
-            for (auto *table : {&down, &up})
-                for (auto it = table->begin(); it != table->end();) {
-                    if (it->second->id != id) {
-                        ++it;
-                        continue;
+            for (auto &[_, session] : sessions) {
+                for (auto *table : {&session.down, &session.up}) {
+                    for (auto it = table->begin(); it != table->end();) {
+                        if (it->second->id != id) {
+                            ++it;
+                            continue;
+                        }
+                        session.send({{"op", "cancel"}, {"token", it->first}});
+                        it = table->erase(it);
                     }
-                    send({{"op", "cancel"}, {"token", it->first}});
-                    it = table->erase(it);
                 }
+            }
             if (op == "delete") {
                 store.remove(id);
                 fs::remove(path(id));
@@ -121,102 +127,26 @@ void Engine::command(const J &j) {
         }
     }
 }
-void Engine::pump() {
-    if (!link)
-        return;
-    if (link->waiting) {
-        if (link->acceptPeer(identity))
-            joined();
-        else if (!link->warning.empty()) {
-            status = std::exchange(link->warning, S{});
-            dirty = true;
-        }
-        return;
-    }
-    auto now = Clock::now();
-    check(now - activity < std::chrono::seconds(60), "连接超时");
-    if (now - lastPing > std::chrono::seconds(10)) {
-        send({{"op", "ping"}});
-        lastPing = now;
-    }
-    link->poll([&](S b) {
-        activity = Clock::now();
-        process(b);
-    });
-    if (link->out.size() < 524288) {
-        if (more) {
-            J m = store.next(peer(), cursor);
-            more = !m.is_null();
-            if (more) {
-                J wire = {{"op", "msg"},
-                          {"id", str(m, "id")},
-                          {"text", str(m, "text")},
-                          {"name", str(m, "name")},
-                          {"thumb", str(m, "thumb")},
-                          {"size", m.value("size", int64_t(0))}};
-                send(wire);
-            }
-        }
-        nextChunk();
-    }
-    if ((!down.empty() || !up.empty()) && now - progress > std::chrono::milliseconds(300)) {
-        progress = now;
-        dirty = true;
-    }
-}
-void Engine::process(const S &data) {
-    if (data[0] == '#')
-        return chunk(data);
-    J j = J::parse(data);
-    S op = str(j, "op"), id = str(j, "id");
-    if (op == "ping")
-        return;
-    if (op == "get")
-        return upload(j);
-    if (op == "done" || op == "fail" || op == "cancel")
-        return finish(j);
-    check(valid(id));
-    if (op == "ack") {
-        J m = store.get(id);
-        if (!m.is_null() && m.value("pending", false) && str(m, "peer") == peer()) {
-            m["pending"] = false;
-            store.put(m);
-            dirty = true;
-        }
-    } else if (op == "msg") {
-        if (!store.received(peer(), id)) {
-            S name = str(j, "name"), text = str(j, "text"), thumb = str(j, "thumb");
-            int64_t size = j.at("size");
-            check(size >= 0 && name.size() <= 1024 && text.size() <= 65536 && thumb.size() <= 90000);
-            check(name.empty() != text.empty() && name.find_first_of("/\\") == S::npos &&
-                  name.find('\0') == S::npos);
-            store.ingest({{"id", id},
-                          {"text", text},
-                          {"name", name},
-                          {"thumb", thumb},
-                          {"size", size},
-                          {"peer", peer()},
-                          {"time", std::time(nullptr)}});
-            dirty = true;
-        }
-        send({{"op", "ack"}, {"id", id}});
-    } else
-        check(false);
-}
 J Engine::snapshot() {
     J rows = store.history(visible);
     for (auto &m : rows) {
-        for (auto *tab : {&down, &up})
-            for (auto &[_, p] : *tab)
-                if (p->id == str(m, "id"))
-                    m["progress"] = int(100.0 * p->pos / std::max<int64_t>(1, p->size));
+        for (auto &[key, session] : sessions) {
+            for (auto *tab : {&session.down, &session.up}) {
+                for (auto &[_, p] : *tab) {
+                    if (p->id != str(m, "id")) continue;
+                    int percent = int(100.0 * p->pos / std::max<int64_t>(1, p->size));
+                    m["progress"] = std::min(m.value("progress", 100), percent);
+                }
+            }
+        }
     }
     return {{"rows", rows},
             {"status", status},
-            {"peer", peer()},
+            {"peer", sessions.empty() ? "" : sessions.begin()->first},
+            {"online", sessions.size()},
             {"me", identity.id()},
             {"pending", store.pending()},
-            {"active", bool(link)},
+            {"active", bool(listener) || !sessions.empty()},
             {"older", rows.size() == size_t(visible)}};
 }
 J Engine::call(const J &cmd) {
@@ -230,7 +160,7 @@ J Engine::call(const J &cmd) {
     try {
         pump();
     } catch (std::exception &e) {
-        if (peer().empty())
+        if (sessions.empty())
             cooldown = Clock::now() + std::chrono::seconds(2);
         disconnect(e.what());
     }

@@ -1,13 +1,13 @@
 #include "engine.hpp"
-void Engine::request(const J &m) {
-    check(!peer().empty() && peer() == str(m, "peer"), "请连接原发送设备");
+void Engine::request(Session &s, const J &m) {
+    check(!s.link->peer.empty() && s.link->peer == str(m, "peer"), "请连接原发送设备");
     if (m.value("mine", false) || str(m, "name").empty() || !str(m, "source").empty())
         return;
     S id = str(m, "id");
-    for (auto &[key, f] : down)
+    for (auto &[key, f] : s.down)
         if (f->id == id)
             return;
-    check(down.size() < 32, "同时最多接收 32 个文件");
+    check(s.down.size() < 32, "同时最多接收 32 个文件");
     auto f = std::make_unique<Transfer>();
     f->id = id;
     f->token = uid();
@@ -17,17 +17,18 @@ void Engine::request(const J &m) {
     f->tmp += ".part";
     f->dest.open(f->tmp, std::ios::binary | std::ios::trunc);
     check(bool(f->dest), "无法创建下载文件");
-    send({{"op", "get"}, {"id", id}, {"token", f->token}});
+    s.send({{"op", "get"}, {"id", id}, {"token", f->token}});
     S key = f->token;
-    down.emplace(key, std::move(f));
+    s.down.emplace(key, std::move(f));
     dirty = true;
 }
-void Engine::upload(const J &j) {
+void Engine::upload(Session &s, const J &j) {
     S id = str(j, "id"), token = str(j, "token");
-    check(valid(token) && valid(id) && !up.contains(token));
+    check(valid(token) && valid(id) && !s.up.contains(token));
     try {
         J m = store.get(id);
-        check(up.size() < 32 && !m.is_null() && m.value("mine", false) && str(m, "peer") == peer() &&
+        check(s.up.size() < 32 && !m.is_null() && m.value("mine", false) &&
+              (str(m, "peer") == s.link->peer || (m.contains("recipients") && m["recipients"].contains(s.link->peer))) &&
               !str(m, "name").empty());
         auto f = std::make_unique<Transfer>();
         f->token = token;
@@ -54,16 +55,16 @@ void Engine::upload(const J &j) {
 #endif
         }
         check(bool(f->source));
-        up.emplace(token, std::move(f));
+        s.up.emplace(token, std::move(f));
         dirty = true;
     } catch (...) {
-        send({{"op", "fail"}, {"token", token}});
+        s.send({{"op", "fail"}, {"token", token}});
     }
 }
-void Engine::nextChunk() {
-    if (up.empty())
+void Engine::nextChunk(Session &s) {
+    if (s.up.empty())
         return;
-    auto &f = *up.begin()->second;
+    auto &f = *s.up.begin()->second;
     S data = "#" + f.token;
     uint64_t offset = f.pos;
     for (int i = 7; i >= 0; i--)
@@ -74,20 +75,20 @@ void Engine::nextChunk() {
         SHA256_Update(&f.hash, data.data() + 41, n);
         f.pos += n;
         data.resize(n + 41);
-        link->queue(std::move(data));
+        s.link->queue(std::move(data));
         return;
     }
     bool ok = !n && f.pos == f.size && !ferror(f.source.get());
-    send({{"op", ok ? "done" : "fail"}, {"token", f.token}, {"hash", digest(f.hash)}});
-    up.erase(up.begin());
+    s.send({{"op", ok ? "done" : "fail"}, {"token", f.token}, {"hash", digest(f.hash)}});
+    s.up.erase(s.up.begin());
     dirty = true;
 }
-void Engine::chunk(const S &b) {
+void Engine::chunk(Session &s, const S &b) {
     check(b.size() > 41 && b.size() <= 262144 + 41);
     S token = b.substr(1, 32);
-    if (!down.contains(token))
+    if (!s.down.contains(token))
         return;
-    auto &f = *down.at(token);
+    auto &f = *s.down.at(token);
     uint64_t offset = 0;
     for (int i = 33; i < 41; i++)
         offset = (offset << 8) | uint8_t(b[i]);
@@ -95,8 +96,8 @@ void Engine::chunk(const S &b) {
     check(offset == uint64_t(f.pos) && int64_t(n) <= f.size - f.pos);
     f.dest.write(b.data() + 41, n);
     if (!f.dest) {
-        send({{"op", "cancel"}, {"token", token}});
-        down.erase(token);
+        s.send({{"op", "cancel"}, {"token", token}});
+        s.down.erase(token);
         dirty = true;
         status = "写入失败，请检查存储空间";
         return;
@@ -104,16 +105,16 @@ void Engine::chunk(const S &b) {
     SHA256_Update(&f.hash, b.data() + 41, n);
     f.pos += n;
 }
-void Engine::finish(const J &j) {
+void Engine::finish(Session &s, const J &j) {
     S token = str(j, "token");
     check(valid(token));
     dirty = true;
     if (str(j, "op") == "cancel")
-        up.erase(token);
-    if (!down.contains(token))
+        s.up.erase(token);
+    if (!s.down.contains(token))
         return;
-    auto f = std::move(down.at(token));
-    down.erase(token);
+    auto f = std::move(s.down.at(token));
+    s.down.erase(token);
     f->dest.close();
     if (str(j, "op") != "done" || f->pos != f->size || !f->dest || digest(f->hash) != str(j, "hash")) {
         status = "接收未完成 · 请检查原件或重试";

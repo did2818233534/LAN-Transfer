@@ -48,8 +48,9 @@ int Store::pending() {
 }
 J Store::next(const S &peer, int64_t &cursor) {
     auto r = query(
-        "SELECT seq,body FROM history WHERE pending=1 AND peer IN ('',?) AND seq>? ORDER BY seq LIMIT 1",
-        {peer, std::to_string(cursor)});
+        "SELECT seq,body FROM history WHERE pending=1 AND (peer IN ('',?) OR (peer='*' AND "
+        "json_extract(body, '$.recipients.' || ?)=1)) AND seq>? ORDER BY seq LIMIT 1",
+        {peer, peer, std::to_string(cursor)});
     if (r.empty())
         return {};
     cursor = std::stoll(r[0][0].get<S>());
