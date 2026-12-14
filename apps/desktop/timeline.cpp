@@ -1,3 +1,4 @@
+#include "conversationtime.hpp"
 #include "view.hpp"
 #include "fileicon.hpp"
 static QString shortName(const QString &text, const QFontMetrics &fm, int width) {
@@ -38,6 +39,8 @@ void Window::render(Obj s) {
         list->count() ? list->item(list->count() - 1)->data(256).toJsonObject()["id"].toString() : "";
     list->clear();
     auto rows = s["rows"].toArray();
+    qint64 previousTime = 0;
+    const auto today = QDate::currentDate();
     for (auto value : rows) {
         auto m = value.toObject();
         auto id = m["id"].toString();
@@ -45,7 +48,25 @@ void Window::render(Obj s) {
         auto item = new QListWidgetItem(list);
         item->setData(256, m);
         auto line = new QWidget;
-        auto h = new QHBoxLayout(line);
+        auto stack = new QVBoxLayout(line);
+        stack->setContentsMargins(0,0,0,0);
+        stack->setSpacing(px(4));
+        auto caption = [&](const Text &text, Qt::Alignment align) {
+            auto l = new QLabel(text);
+            l->setTextFormat(Qt::PlainText);
+            l->setAlignment(align);
+            l->setStyleSheet(themed(Text("color:#607482;font-size:%1px;background:transparent").arg(px(12))));
+            stack->addWidget(l);
+        };
+        auto seconds = m["time"].toInteger();
+        auto local = QDateTime::fromSecsSinceEpoch(seconds);
+        auto stamp = conversationTime(local,previousTime,today);
+        if (seconds>0) previousTime=seconds;
+        if (!stamp.isEmpty()) caption(stamp,Qt::AlignCenter);
+        Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : "设备 " + m["peer"].toString().left(6);
+        if (!mine) caption(tag,Qt::AlignLeft);
+        auto h = new QHBoxLayout;
+        stack->addLayout(h);
         h->setSpacing(0);
         h->setContentsMargins(1, 1, 1, 1);
         if (mine)
@@ -136,14 +157,8 @@ void Window::render(Obj s) {
             else if (mine && m["size"].toInteger() > 104857600) sizeText += "  ·  引用原件";
             label(sizeText, 14, muted)->setMaximumWidth(room);
         }
-        Text tag = mine ? (m["pending"].toBool() ? "待投递" : "已送达") : "设备 " + m["peer"].toString().left(6);
-        auto stamp = QDateTime::fromSecsSinceEpoch(m["time"].toInteger()).toString("MM/dd HH:mm");
-        if (name.isEmpty()) label(stamp + "    " + tag, 12, muted);
-        else {
-            bubble->setToolTip(stamp + "    " + tag);
-            if (mine && m["pending"].toBool()) label(tag, 12, muted);
-            if (!mine && s["online"].toInt() > 1) label(tag, 12, muted);
-        }
+        bubble->setToolTip(local.toString("yyyy-MM-dd HH:mm:ss") + "    " + tag);
+        if (mine && m["pending"].toBool()) caption(tag,Qt::AlignRight);
         if (name.isEmpty()) card->addLayout(details);
         h->addWidget(bubble);
         if (!mine)

@@ -6,8 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.util.Base64
 import android.view.*
 import android.widget.*
-import java.text.SimpleDateFormat
-import java.util.*
 import org.json.JSONObject as Msg
 
 fun Context.dp(n:Int) = (resources.displayMetrics.density*n).toInt()
@@ -55,7 +53,8 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
         val available = (parent.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) -
             parent.paddingLeft - parent.paddingRight
         val outer=LinearLayout(ctx).apply {
-            gravity=Gravity.CENTER_VERTICAL or (if(mine) Gravity.END else Gravity.START)
+            orientation=LinearLayout.VERTICAL
+            gravity=if(mine) Gravity.END else Gravity.START
             setPadding(dp(12),dp(5),dp(12),dp(5))
         }
         val name=m.optString("name")
@@ -138,16 +137,21 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
                 leftMargin=gap
             })
         }
-        if (name.isEmpty()) {
-            val who=if(mine) (if(m.optBoolean("pending")) "待投递" else "已送达") else "设备 "+m.optString("peer").take(6)
-            val ts=SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(Date(m.optLong("time")*1000))
-            summary.text="$ts   $who"
-            summary.setPadding(0,dp(6),0,0)
-            details.addView(summary)
-            bubble.add(details)
+        if (name.isEmpty()) bubble.add(details)
+        val previous=if(i==0) 0L else rows[i-1].optLong("time")
+        conversationTime(m.optLong("time"),previous)?.let { stamp ->
+            outer.addView(label(stamp,12,"#607482").apply {
+                gravity=Gravity.CENTER
+                setPadding(0,dp(6),0,dp(10))
+            },LinearLayout.LayoutParams(-1,-2))
         }
+        if (!mine) outer.addView(label("设备 "+m.optString("peer").take(6),12,"#607482").apply {
+            setPadding(0,0,0,dp(4))
+        },LinearLayout.LayoutParams(-2,-2))
         outer.addView(bubble,LinearLayout.LayoutParams(cardWidth,-2))
-
+        outer.tag=bubble
+        if (mine && name.isEmpty() && m.optBoolean("pending"))
+            outer.addView(label("待投递",12,"#607482"),LinearLayout.LayoutParams(-2,-2))
         outer
     }
 }

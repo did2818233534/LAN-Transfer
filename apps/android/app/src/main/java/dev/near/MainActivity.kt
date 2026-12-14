@@ -75,7 +75,7 @@ class MainActivity: Activity() {
             selector=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             setOnItemLongClickListener { _,row,i,_ ->
                 if (this@MainActivity.adapter.selected.isNotEmpty()) toggle(i)
-                else showActions((row as ViewGroup).getChildAt(0),this@MainActivity.adapter.rows[i])
+                else showActions(row.tag as View,this@MainActivity.adapter.rows[i])
                 true
             }
             setOnItemClickListener { _,_,i,_ ->
