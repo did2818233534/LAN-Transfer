@@ -46,9 +46,11 @@ if(NEAR_DESKTOP)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets Network)
     add_executable(Near WIN32
         apps/desktop/main.cpp
+        apps/desktop/tray.cpp
         apps/desktop/runtime.cpp
         apps/desktop/actions.cpp
         apps/desktop/timeline.cpp)
+    qt_add_resources(Near icons PREFIX "/" FILES packaging/linux/near-chat.svg)
     target_link_libraries(Near PRIVATE nearcore Qt6::Widgets Qt6::Network)
     if(UNIX AND NOT APPLE)
         target_link_options(Near PRIVATE -Wl,--exclude-libs,ALL)

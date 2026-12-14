@@ -25,6 +25,9 @@ inline QPushButton *button(QBoxLayout *bar, Text t, std::function<void()> fn) {
 }
 class Window : public QWidget {
     Runtime runtime;
+    QSettings settings;
+    void setupTray(QHBoxLayout *bar);
+    void closeEvent(QCloseEvent *event) override;
     QLabel *info = new QLabel;
     QListWidget *list = new QListWidget;
     QLineEdit *input = new QLineEdit;
@@ -37,5 +40,6 @@ class Window : public QWidget {
     void submit(Obj j) { runtime.submit(QJsonDocument(j).toJson(QJsonDocument::Compact).toStdString()); }
 
   public:
+    void restore();
     explicit Window(Text root);
 };
