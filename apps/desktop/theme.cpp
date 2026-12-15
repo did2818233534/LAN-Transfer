@@ -47,6 +47,7 @@ void Window::theme() {
  QListWidget::item, QListWidget::item:selected, QListWidget::item:hover { background:transparent; }
  QMenu {background:#ffffff;border:1px solid #ced9e1;padding:6px;}
  QMenu::item {background:transparent;padding:9px 22px 9px 32px;border-radius:7px;}
+ QMenu::item:disabled {color:#8898a3;}
  QMenu::item:selected { background:#dcf1ee; }
  QMenu::separator {height:1px;margin:4px 6px;background:#ced9e1;}
  )").arg(px(15)).arg(qBound(14,px(14),18))));
@@ -66,6 +67,8 @@ void Window::resizeEvent(QResizeEvent *event) {
 }
 
 bool Window::eventFilter(QObject *obj, QEvent *event) {
+    if (obj == input && event->type() == QEvent::KeyPress &&
+        static_cast<QKeyEvent *>(event)->matches(QKeySequence::Paste) && pasteFiles()) return true;
     if (obj == list->viewport() && event->type() == QEvent::Resize && multi)
         QTimer::singleShot(0, this, [this] { updateRange(); });
     if (obj == list->viewport() && event->type() == QEvent::Wheel) {

@@ -4,20 +4,23 @@ void Window::attach(bool images) {
     QStringList patterns;
     for (auto format : QImageReader::supportedImageFormats()) patterns << "*." + Text::fromLatin1(format);
     auto filter = images ? "图片 (" + patterns.join(" ") + ")" : Text();
-    for (auto file : QFileDialog::getOpenFileNames(this, images ? "选择图片" : "选择文件", {}, filter)) {
-        QFileInfo f(file);
-        Obj m{{"op", "post"}, {"name", f.fileName()}, {"source", f.absoluteFilePath()}, {"size", f.size()}};
-        QImageReader r(file);
-        r.setAutoTransform(true);
-        if (r.size().isValid()) {
-            r.setScaledSize(r.size().scaled(256, 256, Qt::KeepAspectRatio));
-            QBuffer buf;
-            buf.open(QIODevice::WriteOnly);
-            if (r.read().save(&buf, "JPEG", 75) && buf.size() <= 65536)
-                m["thumb"] = Text::fromLatin1(buf.data().toBase64());
-        }
-        submit(m);
+    for (auto file : QFileDialog::getOpenFileNames(this, images ? "选择图片" : "选择文件", {}, filter))
+        sendFile(file);
+}
+
+void Window::sendFile(const QString &file) {
+    QFileInfo f(file);
+    Obj m{{"op", "post"}, {"name", f.fileName()}, {"source", f.absoluteFilePath()}, {"size", f.size()}};
+    QImageReader r(file);
+    r.setAutoTransform(true);
+    if (r.size().isValid()) {
+        r.setScaledSize(r.size().scaled(256, 256, Qt::KeepAspectRatio));
+        QBuffer buf;
+        buf.open(QIODevice::WriteOnly);
+        if (r.read().save(&buf, "JPEG", 75) && buf.size() <= 65536)
+            m["thumb"] = Text::fromLatin1(buf.data().toBase64());
     }
+    submit(m);
 }
 void Window::act(Text op, Obj single) {
     QList<Obj> todo;

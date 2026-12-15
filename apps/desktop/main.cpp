@@ -65,6 +65,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     list->setContextMenuPolicy(Qt::CustomContextMenu);
     setupRange(v);
     selection(v);
+    setupDrafts(v);
     h = bar("compose");
     auto add = button(h, "", [] {});
     iconButton(add, "attach", "添加附件");
@@ -75,17 +76,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     input->setMaxLength(65536);
     input->setPlaceholderText("输入消息");
     h->addWidget(input, 1);
-    auto post = [this] {
-        auto text = input->text();
-        if (text.isEmpty())
-            return;
-        if (text.toUtf8().size() > 65536) {
-            info->setText("消息超过 64 KiB");
-            return;
-        }
-        submit({{"op", "post"}, {"text", text}});
-        input->clear();
-    };
+    auto post = [this] { sendDrafts(); };
     iconButton(button(h, "", post), "send", "发送");
     connect(input, &QLineEdit::returnPressed, this, post);
     auto timer = new QTimer(this);

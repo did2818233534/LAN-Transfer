@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LANTransfer VERSION 0.6.5 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
+project(LANTransfer VERSION 0.6.7 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -58,6 +58,7 @@ if(NEAR_DESKTOP)
         apps/desktop/pairing.cpp
         apps/desktop/runtime.cpp
         apps/desktop/actions.cpp
+        apps/desktop/drafts.cpp
         apps/desktop/timeline.cpp)
     file(GLOB controls CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/apps/android/app/src/main/res/drawable/ic_*.xml")
     qt_add_resources(Near controls PREFIX "/controls" BASE "apps/android/app/src/main/res/drawable" FILES ${controls})

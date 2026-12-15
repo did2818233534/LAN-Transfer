@@ -56,6 +56,13 @@ class Window : public QWidget {
     void startPair(Text code, Text ip);
     void render(Obj s);
     void attach(bool images);
+    void sendFile(const Text &file);
+    QListWidget *drafts = new QListWidget;
+    bool pasteFiles();
+    void setupDrafts(QVBoxLayout *layout);
+    void queueFiles(const QStringList &paths);
+    void resizeDrafts();
+    void sendDrafts();
     bool multi = false;
     int zoom = 100;
     int px(int size) const { return qRound(size * zoom / 100.); }
