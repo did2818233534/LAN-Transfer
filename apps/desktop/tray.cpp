@@ -4,6 +4,13 @@
 #include <QSystemTrayIcon>
 
 void Window::restore() {
+    // A second launch or tray activation must not raise chat over its dialog.
+    if (auto dialog = QApplication::activeModalWidget()) {
+        if (dialog->isMinimized()) dialog->showNormal();
+        dialog->raise();
+        dialog->activateWindow();
+        return;
+    }
     showMaximized();
     raise();
     activateWindow();

@@ -9,7 +9,7 @@
 建议在目标发行版本地编译。需要 C++20、Qt 6.2+、CMake 3.22+、Ninja、Perl、Python。
 
 ```sh
-sudo apt install build-essential cmake ninja-build perl python3 qt6-base-dev qt6-qpa-plugins libqt6svg6 libsecret-tools
+sudo apt install build-essential cmake ninja-build perl python3 qt6-base-dev qt6-qpa-plugins qt6-gtk-platformtheme libqt6svg6 libsecret-tools
 python3 tools/deps.py
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4 --target Near pair_test chat_test recovery_test discovery_test group_test
