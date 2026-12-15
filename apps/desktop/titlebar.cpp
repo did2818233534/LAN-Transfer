@@ -97,6 +97,7 @@ void Window::setupTitle(QVBoxLayout *layout) {
     installEventFilter(this);
     layout->setContentsMargins(5,5,5,5);
     auto header=new TitleBar(this);
+    header->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
     layout->addWidget(header);
     auto bar=new QHBoxLayout(header);
     bar->setContentsMargins(0,0,4,0);
@@ -128,7 +129,7 @@ void Window::setupTitle(QVBoxLayout *layout) {
     auto divider=new QFrame;
     divider->setObjectName("captionDivider");
     divider->setFixedWidth(1);
-    divider->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Expanding);
+    divider->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Preferred);
     bar->addWidget(divider);
     bar->addSpacing(6);
     for(auto cmd:{Command::Minimize,Command::Maximize,Command::Close})

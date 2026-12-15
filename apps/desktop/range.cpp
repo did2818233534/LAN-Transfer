@@ -40,7 +40,7 @@ void Window::setupRange(QVBoxLayout *layout) {
         rangeBars[i] = bar;
         layout->addWidget(bar);
         bar->hide();
-        if (!i) layout->addWidget(list);
+        if (!i) layout->addWidget(list,1);
     }
     connect(list->verticalScrollBar(), &QScrollBar::valueChanged, this, [this] { updateRange(); });
     connect(list, &QListWidget::itemSelectionChanged, this, &Window::updateRange);
