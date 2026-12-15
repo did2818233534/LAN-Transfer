@@ -60,18 +60,7 @@ class TitleBar final : public QFrame {
     bool dragging=false;
 public:
     explicit TitleBar(QWidget *owner):QFrame(owner) {
-        setObjectName("titleBar");
-        auto bar=new QHBoxLayout(this);
-        bar->setContentsMargins(14,0,4,0);
-        bar->setSpacing(0);
-        auto icon=new QLabel;
-        icon->setPixmap(owner->windowIcon().pixmap(19,19));
-        bar->addWidget(icon);
-        bar->addSpacing(8);
-        bar->addWidget(new QLabel(owner->windowTitle()));
-        bar->addStretch();
-        for(auto cmd:{Command::Minimize,Command::Maximize,Command::Close})
-            bar->addWidget(new CaptionButton(cmd,this));
+        setObjectName("header");
     }
     void mousePressEvent(QMouseEvent *e) override {
         dragging=e->button()==Qt::LeftButton;
@@ -107,7 +96,38 @@ void Window::setupTitle(QVBoxLayout *layout) {
     setAttribute(Qt::WA_Hover);
     installEventFilter(this);
     layout->setContentsMargins(5,5,5,5);
-    layout->addWidget(new TitleBar(this));
+    auto header=new TitleBar(this);
+    layout->addWidget(header);
+    auto h=new QHBoxLayout(header);
+    h->setContentsMargins(18,5,4,5);
+    h->setSpacing(0);
+    indicator->setFixedSize(10,10);
+    h->addWidget(indicator);
+    h->addSpacing(9);
+    info->setTextFormat(Qt::PlainText);
+    info->setWordWrap(true);
+    info->setObjectName("status");
+    info->setAttribute(Qt::WA_TransparentForMouseEvents);
+    indicator->setAttribute(Qt::WA_TransparentForMouseEvents);
+    h->addWidget(info, 1);
+    h->addSpacing(8);
+    pairButton = button(h, "配对", [this] {
+        if (state["active"].toBool())
+            submit({{"op", "stop"}});
+        else
+            pair();
+    });
+    pairButton->setObjectName("pair");
+    h->addSpacing(6);
+    setupTray(h);
+    h->addSpacing(6);
+    auto divider=new QFrame;
+    divider->setObjectName("captionDivider");
+    divider->setFixedSize(1,18);
+    h->addWidget(divider);
+    h->addSpacing(6);
+    for(auto cmd:{Command::Minimize,Command::Maximize,Command::Close})
+        h->addWidget(new CaptionButton(cmd,header));
 }
 
 void Window::changeEvent(QEvent *event) {

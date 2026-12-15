@@ -9,8 +9,7 @@ void Window::theme() {
     }
     setStyleSheet(themed(Text(R"(
  QWidget { font-size:%1px;color:#203943;background:#f1f5f8; }
- QFrame#titleBar {background:#ffffff;}
- QFrame#titleBar QLabel {background:transparent;font-size:14px;font-weight:600;}
+ QFrame#captionDivider {background:#ced9e1;}
  QFrame#header, QFrame#compose {background:#ffffff; border:0 solid #dbe3ea;}
  QFrame#header {border-bottom-width:1px;}
  QFrame#compose {border-top-width:1px;}
@@ -23,7 +22,7 @@ void Window::theme() {
  QPushButton:hover { background:#dcf1ee; }
  QPushButton#primary { background:#087e70;color:white;border:none;font-weight:bold; }
  QPushButton#primary:hover { background:#147b71; }
- QPushButton#pair {background:#e4f5ef;color:#086958;border:none;padding:9px 16px;border-radius:12px;}
+ QPushButton#pair {background:#e4f5ef;color:#086958;border:none;padding:7px 14px;border-radius:10px;}
  QPushButton#pair:hover {background:#cef0e6;}
  QPushButton#icon, QPushButton#send {border:none;border-radius:14px;padding:0;background:transparent;}
  QPushButton#icon:hover {background:#eaf0f4;}

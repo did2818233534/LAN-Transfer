@@ -33,31 +33,6 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
     setupTitle(v);
-    auto bar = [&](Text name) {
-        auto frame = new QFrame;
-        frame->setObjectName(name);
-        auto h = new QHBoxLayout(frame);
-        h->setContentsMargins(14, 10, 14, 10);
-        h->setSpacing(9);
-        v->addWidget(frame);
-        return h;
-    };
-    auto h = bar("header");
-    h->addSpacing(5);
-    indicator->setFixedSize(10,10);
-    h->addWidget(indicator);
-    info->setTextFormat(Qt::PlainText);
-    info->setWordWrap(true);
-    info->setObjectName("status");
-    h->addWidget(info, 1);
-    pairButton = button(h, "配对", [this] {
-        if (state["active"].toBool())
-            submit({{"op", "stop"}});
-        else
-            pair();
-    });
-    pairButton->setObjectName("pair");
-    setupTray(h);
     older = button(v, "查看更早的消息", [this] { submit({{"op", "older"}}); });
     older->hide();
     list->setSelectionMode(QAbstractItemView::MultiSelection);
