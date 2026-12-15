@@ -15,6 +15,7 @@ class MainActivity: Activity() {
     private val pairing by lazy { Pairing(this,native) }
     private val native by lazy { Native.get(this) }
     private val files by lazy { Attachments(applicationContext,native) }
+    private val incoming by lazy { IncomingFile(this,io,files) }
     private val adapter by lazy { ChatAdapter(this) { id -> send("get",id) } }
     private val io=Executors.newSingleThreadExecutor()
     private var popup: PopupWindow? = null
@@ -159,10 +160,23 @@ class MainActivity: Activity() {
         }
         pendingView=state?.let { ChatPosition.read(it) }
         native.last?.let { native.display?.invoke(it) }
+        val external=state==null && intent.action==Intent.ACTION_VIEW
         if (!native.startupHandled) {
             native.startupHandled = true
-            pairing.connect()
+            if (!external || pairing.saved) pairing.connect() else native.startupHandled=false
         }
+        if (external) receiveIntent(intent)
+    }
+    override fun onNewIntent(intent:Intent) {
+        super.onNewIntent(intent)
+        if (intent.action==Intent.ACTION_VIEW) receiveIntent(intent)
+    }
+    private fun receiveIntent(request:Intent) {
+        resetExit()
+        popup?.dismiss()
+        attachments.close()
+        setIntent(Intent(this,MainActivity::class.java))
+        incoming.open(request.data)
     }
     private var exitUntil = 0L
     private var exitHint: Toast? = null
@@ -329,5 +343,5 @@ class MainActivity: Activity() {
             }
         }
     }
-    override fun onDestroy() { popup?.dismiss();native.display=null;io.shutdown();super.onDestroy() }
+    override fun onDestroy() { incoming.cancel();popup?.dismiss();native.display=null;io.shutdown();super.onDestroy() }
 }

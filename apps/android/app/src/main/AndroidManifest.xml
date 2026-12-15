@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="20" android:versionName="0.6.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="21" android:versionName="0.6.6">
  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <queries>
@@ -10,10 +10,15 @@
  <application android:icon="@mipmap/near_icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:label="互传" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <provider android:name="dev.near.DownloadProvider" android:authorities="dev.near.chat.files" android:exported="false" android:grantUriPermissions="true"/>
   <activity android:name="dev.near.SettingsActivity" android:exported="false"/>
-  <activity android:name="dev.near.MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
+  <activity android:name="dev.near.MainActivity" android:launchMode="singleTask" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+   <intent-filter>
+    <action android:name="android.intent.action.VIEW"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+    <data android:scheme="content" android:mimeType="*/*"/>
    </intent-filter>
   </activity>
  </application>

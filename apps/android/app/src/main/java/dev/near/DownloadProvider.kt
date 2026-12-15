@@ -28,7 +28,9 @@ fun Activity.openAttachment(message: JSONObject) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         clipData = ClipData.newUri(contentResolver, name, uri)
     }
-    startActivity(Intent.createChooser(view, "选择打开方式"))
+    startActivity(Intent.createChooser(view, "选择打开方式").apply {
+        putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,arrayOf(ComponentName(this@openAttachment,MainActivity::class.java)))
+    })
 }
 
 // Only the ID selects a file. The original filename is display metadata.

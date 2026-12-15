@@ -42,7 +42,8 @@ class SettingsDialog(val host:Activity,title:String):Dialog(host) {
 
     override fun show() {
         super.show()
-        window?.setLayout(minOf(host.dp(400),host.window.decorView.width-host.dp(40)),-2)
+        val width=host.window.decorView.width.takeIf { it>0 } ?: host.resources.displayMetrics.widthPixels
+        window?.setLayout(minOf(host.dp(400),width-host.dp(40)),-2)
     }
 }
 
