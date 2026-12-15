@@ -49,6 +49,7 @@ if(NEAR_DESKTOP)
         apps/desktop/main.cpp
         apps/desktop/avatar.cpp
         apps/desktop/tray.cpp
+        apps/desktop/titlebar.cpp
         apps/desktop/preferences.cpp
         apps/desktop/devicename.cpp
         apps/desktop/autostart.cpp

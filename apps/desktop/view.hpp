@@ -44,6 +44,10 @@ class Window : public QWidget {
     void editDeviceName();
     void preferences();
     void addAutostart(QHBoxLayout *row);
+    void setupTitle(QVBoxLayout *layout);
+    void changeEvent(QEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *e) override;
+    void mousePressEvent(QMouseEvent *e) override;
     void setupTray(QHBoxLayout *bar);
     void closeEvent(QCloseEvent *event) override;
     QLabel *indicator = new QLabel;

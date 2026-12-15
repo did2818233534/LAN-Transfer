@@ -2,9 +2,10 @@
 #include <QSystemTrayIcon>
 #include "controls.hpp"
 #include <QShortcut>
+#include <QScreen>
 Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/desktop.ini", QSettings::IniFormat) {
     setWindowTitle("互传");
-    resize(680, 780);
+    resize(QSize(680,780).boundedTo(screen()->availableGeometry().size()*0.9));
     setMinimumSize(520, 480);
     zoom = qBound(80, settings.value("zoom", 100).toInt(), 150);
     qApp->setProperty("appearance", settings.value("appearance","auto"));
@@ -31,6 +32,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     auto v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
+    setupTitle(v);
     auto bar = [&](Text name) {
         auto frame = new QFrame;
         frame->setObjectName(name);

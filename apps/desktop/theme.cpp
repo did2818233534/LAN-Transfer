@@ -9,6 +9,8 @@ void Window::theme() {
     }
     setStyleSheet(themed(Text(R"(
  QWidget { font-size:%1px;color:#203943;background:#f1f5f8; }
+ QFrame#titleBar {background:#ffffff;}
+ QFrame#titleBar QLabel {background:transparent;font-size:14px;font-weight:600;}
  QFrame#header, QFrame#compose {background:#ffffff; border:0 solid #dbe3ea;}
  QFrame#header {border-bottom-width:1px;}
  QFrame#compose {border-top-width:1px;}
@@ -77,6 +79,9 @@ void Window::resizeEvent(QResizeEvent *event) {
 }
 
 bool Window::eventFilter(QObject *obj, QEvent *event) {
+    if (obj==this && event->type()==QEvent::HoverMove && testAttribute(Qt::WA_SetCursor) &&
+        contentsRect().marginsRemoved(layout()->contentsMargins()).contains(static_cast<QHoverEvent *>(event)->position().toPoint()))
+        unsetCursor();
     if (obj == input && event->type() == QEvent::KeyPress) {
         auto key=static_cast<QKeyEvent *>(event);
         if (key->matches(QKeySequence::Paste) && pasteFiles()) return true;
