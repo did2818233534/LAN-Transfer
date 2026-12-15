@@ -98,8 +98,12 @@ void Window::setupTitle(QVBoxLayout *layout) {
     layout->setContentsMargins(5,5,5,5);
     auto header=new TitleBar(this);
     layout->addWidget(header);
-    auto h=new QHBoxLayout(header);
-    h->setContentsMargins(18,5,4,5);
+    auto bar=new QHBoxLayout(header);
+    bar->setContentsMargins(0,0,4,0);
+    bar->setSpacing(0);
+    auto h=new QHBoxLayout;
+    bar->addLayout(h,1);
+    h->setContentsMargins(18,5,0,5);
     h->setSpacing(0);
     indicator->setFixedSize(10,10);
     h->addWidget(indicator);
@@ -123,11 +127,12 @@ void Window::setupTitle(QVBoxLayout *layout) {
     h->addSpacing(6);
     auto divider=new QFrame;
     divider->setObjectName("captionDivider");
-    divider->setFixedSize(1,18);
-    h->addWidget(divider);
-    h->addSpacing(6);
+    divider->setFixedWidth(1);
+    divider->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Expanding);
+    bar->addWidget(divider);
+    bar->addSpacing(6);
     for(auto cmd:{Command::Minimize,Command::Maximize,Command::Close})
-        h->addWidget(new CaptionButton(cmd,header));
+        bar->addWidget(new CaptionButton(cmd,header));
 }
 
 void Window::changeEvent(QEvent *event) {
