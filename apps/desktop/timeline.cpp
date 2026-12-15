@@ -1,3 +1,4 @@
+#include "messageLinks.hpp"
 #include "conversationtime.hpp"
 #include "view.hpp"
 #include "fileicon.hpp"
@@ -118,9 +119,12 @@ void Window::render(Obj s) {
             return l;
         };
         Text name = m["name"].toString();
-        if (name.isEmpty())
-            label(m["text"].toString(), 16, ink);
-        else {
+        if (name.isEmpty()) {
+            auto text=m["text"].toString();
+            if (text.contains("http",Qt::CaseInsensitive) || text.contains("www.",Qt::CaseInsensitive))
+                details->addWidget(new LinkedMessage(text,px(16),qMin(520,int(width()*0.53)),multi));
+            else label(text,16,ink);
+        } else {
             QByteArray bytes = QByteArray::fromBase64(m["thumb"].toString().toLatin1());
             QBuffer b(&bytes);
             b.open(QIODevice::ReadOnly);

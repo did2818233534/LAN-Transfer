@@ -74,7 +74,7 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
 
         var cardWidth = -2
         if(name.isEmpty()) {
-            details.addView(label(m.getString("text"),17).apply { maxWidth=minOf(available*72/100,dp(520)) })
+            details.addView(label(m.getString("text"),17).apply { maxWidth=minOf(available*72/100,dp(520)); highlightLinks() })
         } else {
             val thumb=m.optString("thumb")
             val image=runCatching {
