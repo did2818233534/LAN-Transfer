@@ -1,13 +1,5 @@
 #include "view.hpp"
 #include <QNetworkDatagram>
-void Window::attach(bool images) {
-    QStringList patterns;
-    for (auto format : QImageReader::supportedImageFormats()) patterns << "*." + Text::fromLatin1(format);
-    auto filter = images ? "图片 (" + patterns.join(" ") + ")" : Text();
-    for (auto file : QFileDialog::getOpenFileNames(this, images ? "选择图片" : "选择文件", {}, filter))
-        sendFile(file);
-}
-
 void Window::sendFile(const QString &file) {
     QFileInfo f(file);
     Obj m{{"op", "post"}, {"name", f.fileName()}, {"source", f.absoluteFilePath()}, {"size", f.size()}};

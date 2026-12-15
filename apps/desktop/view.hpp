@@ -9,6 +9,7 @@
 #include <QImageReader>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
@@ -48,7 +49,11 @@ class Window : public QWidget {
     QLabel *indicator = new QLabel;
     QLabel *info = new QLabel;
     QListWidget *list = new MessageList;
-    QLineEdit *input = new QLineEdit;
+    QPlainTextEdit *input = new QPlainTextEdit;
+    QPushButton *sendButton=nullptr;
+    void setupComposer(QVBoxLayout *layout);
+    void updateComposer();
+    void updateSendButton();
     QPushButton *older, *pairButton;
     Obj state;
     void pair(Text ip = {}, bool quiet = false);

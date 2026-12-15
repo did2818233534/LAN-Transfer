@@ -1,3 +1,4 @@
+#include "popup.hpp"
 #include "view.hpp"
 #include "fileicon.hpp"
 #include "controls.hpp"
@@ -35,36 +36,26 @@ void Window::setupDrafts(QVBoxLayout *layout) {
     input->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(input,&QWidget::customContextMenuRequested,this,[this](QPoint point) {
         auto files=clipboardFiles();
-        auto at=input->mapToGlobal(point);
+        auto at=input->viewport()->mapToGlobal(point);
         QMenu menu(input);
-        menu.setAttribute(Qt::WA_TranslucentBackground);
-        menu.setStyleSheet(themed(R"(
-            QMenu {background:#ffffff;border:1px solid #9baebc;border-radius:13px;padding:6px;}
-            QMenu::item {padding:9px 14px 9px 10px;border-radius:8px;}
-            QMenu::item:selected {background:#dcf1ee;color:#086958;}
-            QMenu::icon {padding-left:9px;padding-right:6px;}
-            QMenu::separator {height:1px;background:#dbe3ea;margin:5px 10px;}
-        )"));
         if (!files.isEmpty())
             menu.addAction(glyph("paste"),"粘贴文件\tCtrl+V",this,[this,files]{queueFiles(files);});
         else if (!QApplication::clipboard()->text().isEmpty())
-            menu.addAction(glyph("paste"),"粘贴\tCtrl+V",input,&QLineEdit::paste);
-        if (input->hasSelectedText()) {
-            menu.addAction(glyph("copy"),"复制\tCtrl+C",input,&QLineEdit::copy);
-            menu.addAction(glyph("cut"),"剪切\tCtrl+X",input,&QLineEdit::cut);
-            menu.addAction(glyph("delete"),"删除\tDel",input,&QLineEdit::del);
+            menu.addAction(glyph("paste"),"粘贴\tCtrl+V",input,&QPlainTextEdit::paste);
+        if (input->textCursor().hasSelection()) {
+            menu.addAction(glyph("copy"),"复制\tCtrl+C",input,&QPlainTextEdit::copy);
+            menu.addAction(glyph("cut"),"剪切\tCtrl+X",input,&QPlainTextEdit::cut);
+            menu.addAction(glyph("delete"),"删除\tDel",input,[this]{input->textCursor().removeSelectedText();});
         }
-        if (!input->text().isEmpty())
-            menu.addAction(glyph("all"),"全选\tCtrl+A",input,&QLineEdit::selectAll);
-        if (input->isUndoAvailable() || input->isRedoAvailable()) {
+        if (!input->toPlainText().isEmpty())
+            menu.addAction(glyph("all"),"全选\tCtrl+A",input,&QPlainTextEdit::selectAll);
+        if (input->document()->isUndoAvailable() || input->document()->isRedoAvailable()) {
             menu.addSeparator();
-            if (input->isUndoAvailable()) menu.addAction(glyph("undo"),"撤销\tCtrl+Z",input,&QLineEdit::undo);
-            if (input->isRedoAvailable()) menu.addAction(glyph("redo"),"重做\tCtrl+Y",input,&QLineEdit::redo);
+            if (input->document()->isUndoAvailable()) menu.addAction(glyph("undo"),"撤销\tCtrl+Z",input,&QPlainTextEdit::undo);
+            if (input->document()->isRedoAvailable()) menu.addAction(glyph("redo"),"重做\tCtrl+Y",input,&QPlainTextEdit::redo);
         }
         if (menu.isEmpty()) return;
-        QPainterPath outline;
-        outline.addRoundedRect(QRectF(QPointF(),menu.sizeHint()),13,13);
-        menu.setMask(QRegion(outline.toFillPolygon().toPolygon()));
+        stylePopup(menu);
         at.setY(at.y()-menu.sizeHint().height()-6);
         menu.setActiveAction(menu.actions().first());
         menu.exec(at);
@@ -72,6 +63,7 @@ void Window::setupDrafts(QVBoxLayout *layout) {
 }
 
 void Window::resizeDrafts() {
+    updateSendButton();
     drafts->setVisible(drafts->count()>0);
     drafts->setFixedHeight(12+qMin(3,drafts->count())*54);
     input->setPlaceholderText(drafts->count() ? Text("待发送 %1 个文件，可输入消息").arg(drafts->count()) : "输入消息");
@@ -121,7 +113,7 @@ void Window::queueFiles(const QStringList &paths) {
 }
 
 void Window::sendDrafts() {
-    auto text=input->text();
+    auto text=input->toPlainText();
     if (text.toUtf8().size()>65536) {
         info->setText("消息超过 64 KiB");
         return;

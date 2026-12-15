@@ -65,20 +65,7 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
     list->setContextMenuPolicy(Qt::CustomContextMenu);
     setupRange(v);
     selection(v);
-    setupDrafts(v);
-    h = bar("compose");
-    auto add = button(h, "", [] {});
-    iconButton(add, "attach", "添加附件");
-    auto picker = new QMenu(add);
-    picker->addAction(glyph("photo"), "图片", this, [this] { attach(true); });
-    picker->addAction(glyph("folder"), "文件", this, [this] { attach(false); });
-    add->setMenu(picker);
-    input->setMaxLength(65536);
-    input->setPlaceholderText("输入消息");
-    h->addWidget(input, 1);
-    auto post = [this] { sendDrafts(); };
-    iconButton(button(h, "", post), "send", "发送");
-    connect(input, &QLineEdit::returnPressed, this, post);
+    setupComposer(v);
     auto timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
         auto s = runtime.take();
@@ -91,6 +78,9 @@ Window::Window(Text home) : runtime(home.toStdString()), settings(home + "/deskt
 }
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    QTranslator translator;
+    if (translator.load("qtbase_zh_CN",QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        app.installTranslator(&translator);
     app.setApplicationName("Near");
     app.setDesktopFileName("near");
     app.setApplicationDisplayName("互传");
