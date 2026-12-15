@@ -1,5 +1,5 @@
 #include "controls.hpp"
-#include "popup.hpp"
+#include "view.hpp"
 void Window::setupComposer(QVBoxLayout *layout) {
     setupDrafts(layout);
     auto frame=new QFrame;
@@ -12,22 +12,16 @@ void Window::setupComposer(QVBoxLayout *layout) {
     auto toolbar=new QHBoxLayout;
     toolbar->setSpacing(4);
     box->addLayout(toolbar);
-    auto add=new QPushButton;
-    iconButton(add,"attach","添加附件");
-    add->setFixedSize(34,34);
-    toolbar->addWidget(add);
-    connect(add,&QPushButton::clicked,this,[this,add] {
-        QMenu menu(add);
-        auto photo=menu.addAction(glyph("photo"),"选择图片");
-        auto file=menu.addAction(glyph("folder"),"选择文件");
-        stylePopup(menu);
-        auto choice=menu.exec(add->mapToGlobal(QPoint(0,-menu.sizeHint().height()-6)));
-        if (choice==photo || choice==file) attach(choice==photo);
-        input->setFocus();
-    });
-    auto folder=button(toolbar,"",[this]{ attach(false); input->setFocus(); });
-    iconButton(folder,"folder","选择文件");
-    folder->setFixedSize(34,34);
+    auto attachmentButton=[&](bool images) {
+        auto action=button(toolbar,"",[this,images] {
+            attach(images);
+            input->setFocus();
+        });
+        iconButton(action,images ? "photo" : "folder",images ? "选择图片" : "选择文件");
+        action->setFixedSize(34,34);
+    };
+    attachmentButton(true);
+    attachmentButton(false);
     toolbar->addStretch();
     input->setObjectName("message");
     input->setPlaceholderText("输入消息");
