@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(LANTransfer VERSION 0.6.14 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
+project(LANTransfer VERSION 0.6.15 DESCRIPTION "LAN Transfer" LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -59,6 +59,7 @@ if(NEAR_DESKTOP)
         apps/desktop/pairing.cpp
         apps/desktop/runtime.cpp
         apps/desktop/actions.cpp
+        apps/desktop/localfiles.cpp
         apps/desktop/drafts.cpp
         apps/desktop/composer.cpp
         apps/desktop/filepicker.cpp

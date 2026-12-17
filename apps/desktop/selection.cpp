@@ -6,6 +6,11 @@
 #include <QWidgetAction>
 #include <QScreen>
 
+static bool isPhoto(const Obj &m) {
+    return m.contains("source") && (!m["thumb"].toString().isEmpty() ||
+        QMimeDatabase().mimeTypeForFile(m["name"].toString(),QMimeDatabase::MatchExtension).name().startsWith("image/"));
+}
+
 void Window::selection(QVBoxLayout *layout) {
     auto actions = new QWidget;
     auto toolbar = new QHBoxLayout(actions);
@@ -41,7 +46,8 @@ void Window::selection(QVBoxLayout *layout) {
         auto strip = new QWidget;
         strip->setStyleSheet(themed("QWidget#strip {background:transparent;}"));
         strip->setObjectName("strip");
-        auto row = new QHBoxLayout(strip);
+        auto row = new QGridLayout(strip);
+        QList<QToolButton *> tools;
         row->setContentsMargins(0,0,0,0);
         row->setSpacing(1);
         auto add = [&](Text name, Text op, std::function<void()> fn = {}) {
@@ -51,17 +57,23 @@ void Window::selection(QVBoxLayout *layout) {
             tool->setIcon(glyph(op));
             tool->setIconSize(QSize(px(22),px(22)));
             tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-            tool->setFixedSize(px(name.size()>3 ? 80 : 66),px(66));
+            tool->setFixedSize(px(76),px(66));
             tool->setCursor(Qt::PointingHandCursor);
             tool->setStyleSheet(themed(Text("font-size:%1px").arg(px(13))));
             connect(tool, &QToolButton::clicked, &menu, [this, &menu, fn, op, m] {
                 menu.close();
                 if (fn) fn(); else act(op,m);
             });
-            row->addWidget(tool);
+            tools.append(tool);
         };
         bool text = m["name"].toString().isEmpty();
         if (text) add("复制", "copy");
+        if (!text && m.contains("source")) {
+            if (isPhoto(m)) add("复制图片","photo",[this,m]{localAction("copyImage",m);});
+            add("复制文件","copy",[this,m]{localAction("copyFile",m);});
+            add("打开","open",[this,m]{localAction("open",m);});
+            add("所在目录","folder",[this,m]{localAction("folder",m);});
+        }
         if (m.contains("progress")) add("取消传输", "cancel");
         else if (!text && !m.contains("source")) add("下载", "get");
         if (text || m.contains("source")) {
@@ -82,6 +94,10 @@ void Window::selection(QVBoxLayout *layout) {
             }
         });
         add("删除", "delete");
+        int columns = tools.size() > 4 ? (tools.size()+1)/2 : tools.size();
+        columns = qMin(columns, qMax(1,(screen()->availableGeometry().width()-16)/(px(76)+1)));
+        for (int i=0;i<tools.size();++i)
+            row->addWidget(tools[i],i/columns,i%columns);
         auto holder = new QWidgetAction(&menu);
         holder->setDefaultWidget(strip);
         menu.addAction(holder);
@@ -94,10 +110,16 @@ void Window::selection(QVBoxLayout *layout) {
         menu.setMask(QRegion(shape.toFillPolygon().toPolygon()));
         int y = anchor.y() - size.height() - 8;
         if (y < area.top()) y = anchor.y() + bubble->height() + 8;
-        menu.exec(QPoint(qBound(area.left(),anchor.x()-size.width()/2,
-                                qMax(area.left(),area.right()-size.width())),y));
+        y = qBound(area.top(),y,qMax(area.top(),area.bottom()-size.height()+1));
+        menu.exec(QPoint(qBound(area.left()+6,anchor.x()-size.width()/2,
+                                qMax(area.left()+6,area.right()-size.width()-5)),y));
     });
     connect(list, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        auto m=item->data(256).toJsonObject();
+        if (!multi && isPhoto(m)) {
+            auto bubble=list->itemWidget(item)->findChild<QWidget *>("bubble");
+            if (bubble && bubble->underMouse()) localAction("view",m);
+        }
         if (multi && !(QApplication::mouseButtons() & Qt::RightButton))
             item->setSelected(!item->isSelected());
     });
@@ -105,7 +127,7 @@ void Window::selection(QVBoxLayout *layout) {
         if (multi) return;
         auto m = item->data(256).toJsonObject();
         if (m["name"].toString().isEmpty()) act("copy", m);
-        else if (m.contains("source")) act("save", m);
+        else if (m.contains("source") && !isPhoto(m)) localAction("open", m);
     });
     connect(list, &QListWidget::itemSelectionChanged, this, [=, this] {
         bool canReceive = false, canSave = false, transferring = false;

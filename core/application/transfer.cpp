@@ -124,6 +124,7 @@ void Engine::finish(Session &s, const J &j) {
     fs::rename(f->tmp, target);
     f->tmp.clear();
     J m = store.get(f->id);
+    m.erase("autoImage");
     m["source"] = utf(target);
     m["stamp"] = stamp(target);
     store.put(m);

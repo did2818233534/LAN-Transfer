@@ -89,6 +89,7 @@ class MainActivity: Activity() {
                         toast("文本已复制")
                     }
                     !m.has("source") -> toast("请先点右侧下载")
+                    m.isPhoto() -> showPhoto(m,io) { toast("无法查看图片") }
                     else -> runCatching { openAttachment(m) }.onFailure { toast("文件不可用或没有可用的应用") }
                 }
             }
@@ -251,6 +252,10 @@ class MainActivity: Activity() {
                 "copy" -> {
                     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("互传",current.optString("text")))
                     toast("文本已复制")
+                }
+                "photo" -> io.execute {
+                    runCatching { applicationContext.savePhoto(current) }
+                        .onSuccess { toast("已保存到相册") }.onFailure { toast("保存图片失败") }
                 }
                 "open" -> runCatching { openAttachment(current) }.onFailure { toast("文件不可用") }
                 "save" -> { exports=listOf(current);export() }

@@ -34,6 +34,7 @@ class MessageList : public QListWidget {
 void initializeLoginDefault();
 
 class Window : public QWidget {
+    QTemporaryDir pastedImages;
     Runtime runtime;
     QSettings settings;
     QPixmap portrait(Text key, int side);
@@ -65,6 +66,7 @@ class Window : public QWidget {
     void startPair(Text code, Text ip);
     void render(Obj s);
     void attach(bool images);
+    void localAction(Text op, const Obj &message);
     void sendFile(const Text &file);
     QListWidget *drafts = new QListWidget;
     bool pasteFiles();

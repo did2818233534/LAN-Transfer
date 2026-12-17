@@ -12,7 +12,9 @@ void Window::sendFile(const QString &file) {
         if (r.read().save(&buf, "JPEG", 75) && buf.size() <= 65536)
             m["thumb"] = Text::fromLatin1(buf.data().toBase64());
     }
-    submit(m);
+    if (pastedImages.isValid() && f.absolutePath()==pastedImages.path() && f.size()<=104857600)
+        runtime.submit(QJsonDocument(m).toJson(QJsonDocument::Compact).toStdString(),file.toStdString());
+    else submit(m);
 }
 void Window::act(Text op, Obj single) {
     QList<Obj> todo;
@@ -41,6 +43,7 @@ void Window::act(Text op, Obj single) {
             continue;
         }
         if (op != "save") {
+            if (op=="delete" && m.contains("source")) localAction(op,m);
             submit({{"op", op}, {"id", id}});
             continue;
         }

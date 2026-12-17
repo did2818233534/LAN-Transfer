@@ -40,6 +40,8 @@ void Window::setupDrafts(QVBoxLayout *layout) {
         QMenu menu(input);
         if (!files.isEmpty())
             menu.addAction(glyph("paste"),"粘贴文件\tCtrl+V",this,[this,files]{queueFiles(files);});
+        else if (auto data=QApplication::clipboard()->mimeData(); data && data->hasImage())
+            menu.addAction(glyph("paste"),"粘贴图片\tCtrl+V",this,[this]{pasteFiles();});
         else if (!QApplication::clipboard()->text().isEmpty())
             menu.addAction(glyph("paste"),"粘贴\tCtrl+V",input,&QPlainTextEdit::paste);
         if (input->textCursor().hasSelection()) {
@@ -86,9 +88,19 @@ void Window::queueFiles(const QStringList &paths) {
         auto bar=new QHBoxLayout(row);
         bar->setContentsMargins(10,4,8,4);
         bar->setSpacing(10);
-        auto icon=new FileIcon(f.fileName());
-        icon->setFixedSize(30,38);
-        bar->addWidget(icon);
+        if (f.absolutePath()==pastedImages.path()) {
+            auto preview=new QLabel;
+            QImageReader reader(file);
+            reader.setScaledSize(reader.size().scaled(72,72,Qt::KeepAspectRatio));
+            auto image=QPixmap::fromImage(reader.read());
+            image.setDevicePixelRatio(2);
+            preview->setPixmap(image);
+            bar->addWidget(preview);
+        } else {
+            auto icon=new FileIcon(f.fileName());
+            icon->setFixedSize(30,38);
+            bar->addWidget(icon);
+        }
         auto name=new QLabel;
         name->setTextFormat(Qt::PlainText);
         name->setToolTip(Qt::convertFromPlainText(file));
@@ -97,6 +109,8 @@ void Window::queueFiles(const QStringList &paths) {
         bar->addWidget(name,1);
         bar->addWidget(new QLabel(QLocale().formattedDataSize(f.size())));
         auto remove=button(bar,"×",[this,item]{
+            QFileInfo file(item->data(Qt::UserRole).toString());
+            if (file.absolutePath()==pastedImages.path()) QFile::remove(file.absoluteFilePath());
             delete drafts->takeItem(drafts->row(item));
             resizeDrafts();
             input->setFocus();
@@ -138,7 +152,19 @@ void Window::sendDrafts() {
 
 bool Window::pasteFiles() {
     auto files=clipboardFiles();
-    if (files.isEmpty()) return false;
+    if (files.isEmpty()) {
+        auto data=QApplication::clipboard()->mimeData();
+        if (!data || !data->hasImage()) return false;
+        QImage image=QApplication::clipboard()->image();
+        QTemporaryFile file(pastedImages.filePath("图片-XXXXXX.png"));
+        if (image.isNull() || !pastedImages.isValid() || !file.open() ||
+            !image.save(&file,"PNG") || !file.flush() || file.size()>104857600) {
+            info->setText("无法粘贴图片，请保存后以文件发送");
+            return true;
+        }
+        file.setAutoRemove(false);
+        files<<file.fileName();
+    }
     queueFiles(files);
     return true;
 }

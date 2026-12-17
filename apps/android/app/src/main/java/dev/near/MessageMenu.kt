@@ -31,7 +31,8 @@ fun Activity.messageMenu(anchor:View, message:JSONObject, onAction:(String)->Uni
         if(text) add("copy" to "复制")
         if(message.has("progress")) add("cancel" to "取消传输")
         else if(!text && !local) add("get" to "下载")
-        if(!text && local) add("open" to "打开")
+        if(message.isPhoto()) add("photo" to "存相册")
+        else if(!text && local) add("open" to "打开")
         if(text || local) {
             if(!message.optBoolean("pending")) add("forward" to "转发")
             add("save" to "另存为")

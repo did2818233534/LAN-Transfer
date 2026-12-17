@@ -79,6 +79,14 @@ J Store::history(int n) {
 int Store::pending() {
     return std::stoi(query("SELECT count(*) FROM history WHERE pending=1 AND peer=''")[0][0].get<S>());
 }
+J Store::nextImage(const S &peer, int64_t &cursor) {
+    auto r = query("SELECT seq,body FROM history WHERE peer=? AND seq>? AND "
+                   "json_extract(body,'$.autoImage')=1 ORDER BY seq LIMIT 1",
+                   {peer, std::to_string(cursor)});
+    if (r.empty()) return {};
+    cursor = std::stoll(r[0][0].get<S>());
+    return J::parse(r[0][1].get<S>());
+}
 J Store::next(const S &peer, int64_t &cursor) {
     auto r = query(
         "SELECT seq,body FROM history WHERE pending=1 AND (peer IN ('',?) OR (peer='*' AND "

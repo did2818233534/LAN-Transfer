@@ -26,7 +26,8 @@ class Engine {
     struct Session {
         std::unique_ptr<Link> link;
         std::map<S, std::unique_ptr<Transfer>> down, up;
-        int64_t cursor = 0;
+        int64_t cursor = 0, imageCursor = 0;
+        bool moreImages = true;
         bool more = true, avatarPending = true, namePending = true;
         Clock::time_point hintWindow{};
         int hints = 0;

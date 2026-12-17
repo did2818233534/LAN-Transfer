@@ -80,6 +80,15 @@ void Engine::poll(Session &s) {
                 s.send(wire);
             }
         }
+        // Retry interrupted originals once per connection, leaving room for manual downloads.
+        if (s.moreImages && s.down.size() < 4) {
+            J image = store.nextImage(s.link->peer, s.imageCursor);
+            s.moreImages = !image.is_null();
+            if (s.moreImages) {
+                try { request(s, image); }
+                catch (const std::exception &e) { status = e.what(); dirty = true; }
+            }
+        }
         nextChunk(s);
     }
     if ((!s.down.empty() || !s.up.empty()) && now - s.progress > std::chrono::milliseconds(300)) {
@@ -136,7 +145,14 @@ void Engine::process(Session &s, const S &data) {
             check(size >= 0 && name.size() <= 1024 && text.size() <= 65536 && thumb.size() <= 90000);
             check(name.empty() != text.empty() && name.find_first_of("/\\") == S::npos &&
                   name.find('\0') == S::npos);
+            S ext = name.substr(name.find_last_of('.') + 1);
+            for (auto &c : ext) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+            bool image = !name.empty() && (!thumb.empty() ||
+                (name.find('.') != S::npos && (ext == "jpg" || ext == "jpeg" || ext == "png" ||
+                 ext == "gif" || ext == "webp" || ext == "bmp" || ext == "heic" || ext == "avif")));
+            if (image) s.moreImages = true;
             store.ingest({{"id", id},
+                          {"autoImage", image},
                           {"text", text},
                           {"name", name},
                           {"thumb", thumb},

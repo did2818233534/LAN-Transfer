@@ -17,6 +17,7 @@ class Store {
     void remove(const S &id);
     J history(int n);
     int pending();
+    J nextImage(const S &peer, int64_t &cursor);
     J next(const S &peer, int64_t &cursor);
     bool received(const S &peer, const S &id);
     void ingest(const J &m);

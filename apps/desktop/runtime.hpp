@@ -6,7 +6,8 @@
 #include <thread>
 class Runtime {
     std::mutex lock;
-    std::deque<std::string> jobs;
+    struct Job { std::string command, temporaryImage; };
+    std::deque<Job> jobs;
     std::string result;
     std::atomic_bool done = false;
     std::thread worker;
@@ -14,6 +15,6 @@ class Runtime {
   public:
     explicit Runtime(std::string home);
     ~Runtime();
-    void submit(std::string cmd);
+    void submit(std::string cmd, std::string temporaryImage = {});
     std::string take();
 };

@@ -9,7 +9,7 @@ int main() {
     const S payload(790000, 'z');
     std::ofstream(root / "sample", std::ios::binary) << payload;
     std::vector<uint32_t> ips{htonl(0x7f000011), htonl(0x7f000012), htonl(0x7f000013)};
-    std::atomic<int> initial = 0, ready = 0, received = 0, texts = 0;
+    std::atomic<int> initial = 0, ready = 0, received = 0, images = 0, texts = 0;
     auto run = [&](int index) {
         auto home = root / std::to_string(index);
         // B and C can only discover A. They must learn about one another through A.
@@ -78,7 +78,14 @@ int main() {
             ++received;
             until([&] { return received == 3; });
         }
-        check(ui["rows"].size()==4, "duplicate messages");
+        if (!index)
+            step({{"op","post"},{"source",utf(root/"sample")},{"name","photo.PNG"},{"size",payload.size()}});
+        until([&] { return ui["rows"].size()==5 && ui["rows"].back().contains("source"); });
+        S original(payload.size(),0);
+        std::ifstream(fs::u8path(str(ui["rows"].back(),"source")),std::ios::binary).read(original.data(),original.size());
+        check(original == payload, "image original mismatch");
+        ++images;
+        until([&]{ return images == 3; });
     };
     auto a=std::async(std::launch::async,run,0), b=std::async(std::launch::async,run,1);
     run(2);

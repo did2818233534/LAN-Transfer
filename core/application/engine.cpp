@@ -129,6 +129,7 @@ void Engine::command(const J &j) {
                     }
                 }
             }
+            if (op == "cancel" && m.erase("autoImage")) store.put(m);
             if (op == "delete") {
                 store.remove(id);
                 fs::remove(path(id));
