@@ -118,7 +118,7 @@ void Window::selection(QVBoxLayout *layout) {
         auto m=item->data(256).toJsonObject();
         if (!multi && isPhoto(m)) {
             auto bubble=list->itemWidget(item)->findChild<QWidget *>("bubble");
-            if (bubble && bubble->underMouse()) localAction("view",m);
+            if (bubble && bubble->rect().contains(bubble->mapFromGlobal(QCursor::pos()))) localAction("view",m);
         }
         if (multi && !(QApplication::mouseButtons() & Qt::RightButton))
             item->setSelected(!item->isSelected());

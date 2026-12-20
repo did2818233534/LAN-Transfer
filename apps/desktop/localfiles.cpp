@@ -5,6 +5,7 @@
 #include <QPainter>
 #include <QMouseEvent>
 #include <QScreen>
+#include <QWindow>
 #include <QShortcut>
 #include <filesystem>
 
@@ -70,7 +71,7 @@ void Window::localAction(Text op,const Obj &m) {
         QDialog dialog(this);
         dialog.setWindowTitle(m["name"].toString());
         auto layout=new QVBoxLayout(&dialog);
-        dialog.setWindowFlag(Qt::FramelessWindowHint);
+        dialog.setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint);
         // Use the actual maximized client area in Qt logical units. Some
         // desktops report the work area in physical pixels under scaling.
         const auto display=screen();
@@ -79,9 +80,18 @@ void Window::localAction(Text op,const Obj &m) {
         if (isMaximized() || isFullScreen())
             area=QRect(mapToGlobal(QPoint()),size());
         dialog.setScreen(display);
-        const QSize fit=image.size().scaled(area.size(),Qt::KeepAspectRatio).expandedTo({1,1});
-        dialog.setFixedSize(fit);
-        dialog.move(area.topLeft()+QPoint((area.width()-fit.width())/2,(area.height()-fit.height())/2));
+        dialog.winId();
+        const auto fitWindow=[&dialog,area,source=image.size()] {
+            const auto margins=dialog.windowHandle()->frameMargins();
+            const QSize room=area.marginsRemoved(margins).size();
+            const QSize fit=source.scaled(room,Qt::KeepAspectRatio).expandedTo({1,1});
+            dialog.setFixedSize(fit);
+            dialog.move(area.topLeft()+QPoint((room.width()-fit.width())/2,(room.height()-fit.height())/2));
+        };
+        fitWindow();
+        // X11 decorations can be measured only after the window manager maps the dialog.
+        QTimer::singleShot(0,&dialog,fitWindow);
+        QTimer::singleShot(100,&dialog,fitWindow);
         layout->setContentsMargins(0,0,0,0);
         layout->setSpacing(0);
         layout->addWidget(new PhotoCanvas(image),1);
