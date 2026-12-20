@@ -3,6 +3,7 @@
 #include "controls.hpp"
 #include <QDesktopServices>
 #include <QPainter>
+#include <QMouseEvent>
 #include <QScreen>
 #include <QShortcut>
 #include <filesystem>
@@ -10,6 +11,10 @@
 namespace {
 class PhotoCanvas final : public QWidget {
     QImage original;
+    void mouseReleaseEvent(QMouseEvent *event) override {
+        if (event->button()==Qt::LeftButton) window()->close();
+        else QWidget::mouseReleaseEvent(event);
+    }
     void paintEvent(QPaintEvent *) override {
         QRectF target(QPointF(), QSizeF(original.size()).scaled(QSizeF(size()), Qt::KeepAspectRatio));
         target.moveCenter(QRectF(rect()).center());
@@ -65,9 +70,11 @@ void Window::localAction(Text op,const Obj &m) {
         QDialog dialog(this);
         dialog.setWindowTitle(m["name"].toString());
         auto layout=new QVBoxLayout(&dialog);
-        dialog.setWindowFlag(Qt::WindowMaximizeButtonHint);
-        dialog.resize(screen()->availableGeometry().size()*0.8);
-        dialog.setWindowState(Qt::WindowMaximized);
+        dialog.setWindowFlag(Qt::FramelessWindowHint);
+        const QRect area=screen()->availableGeometry();
+        const QSize fit=image.size().scaled(area.size(),Qt::KeepAspectRatio).expandedTo({1,1});
+        dialog.setFixedSize(fit);
+        dialog.move(area.topLeft()+QPoint((area.width()-fit.width())/2,(area.height()-fit.height())/2));
         layout->setContentsMargins(0,0,0,0);
         layout->setSpacing(0);
         layout->addWidget(new PhotoCanvas(image),1);
