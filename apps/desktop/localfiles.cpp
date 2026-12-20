@@ -1,10 +1,26 @@
 #include "view.hpp"
 #include <QDesktopServices>
+#include <QPainter>
 #include <QScreen>
 #include <QShortcut>
 #include <filesystem>
 
 namespace {
+class PhotoCanvas final : public QWidget {
+    QImage original;
+    void paintEvent(QPaintEvent *) override {
+        QRectF target(QPointF(), QSizeF(original.size()).scaled(QSizeF(size()), Qt::KeepAspectRatio));
+        target.moveCenter(QRectF(rect()).center());
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawImage(target, original);
+    }
+
+  public:
+    explicit PhotoCanvas(const QImage &image) : original(image) {}
+};
+
+
 // The store uses extensionless IDs. Expose a named hard link for the OS
 // without duplicating large files or breaking existing history.
 QString namedPath(const Obj &m, bool remove) {
@@ -47,16 +63,15 @@ void Window::localAction(Text op,const Obj &m) {
         QDialog dialog(this);
         dialog.setWindowTitle(m["name"].toString());
         auto layout=new QVBoxLayout(&dialog);
-        auto photo=new QLabel;
-        auto bounds=screen()->availableGeometry().size()*0.8;
-        auto pixmap=QPixmap::fromImage(image);
-        if (image.width()>bounds.width() || image.height()>bounds.height())
-            pixmap=pixmap.scaled(bounds,Qt::KeepAspectRatio,Qt::SmoothTransformation);
-        photo->setPixmap(pixmap);
-        photo->setAlignment(Qt::AlignCenter);
-        layout->addWidget(photo);
+        dialog.setWindowFlag(Qt::WindowMaximizeButtonHint);
+        dialog.resize(screen()->availableGeometry().size()*0.8);
+        dialog.setWindowState(Qt::WindowMaximized);
+        layout->setContentsMargins(0,0,0,0);
+        layout->setSpacing(0);
+        layout->addWidget(new PhotoCanvas(image),1);
         auto row=new QHBoxLayout;
         layout->addLayout(row);
+        row->setContentsMargins(8,4,8,4);
         row->addStretch();
         button(row,"复制图片",copy);
         connect(new QShortcut(QKeySequence::Copy,&dialog),&QShortcut::activated,&dialog,copy);
