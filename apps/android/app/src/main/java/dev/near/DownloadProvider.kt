@@ -34,7 +34,9 @@ fun Activity.sharePhoto(message: JSONObject) {
         clipData=ClipData.newUri(contentResolver,message.getString("name"),uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    startActivity(Intent.createChooser(send,"分享图片"))
+    startActivity(Intent.createChooser(send,"分享图片").apply {
+        putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,arrayOf(ComponentName(this@sharePhoto,MainActivity::class.java)))
+    })
 }
 
 fun Activity.openAttachment(message: JSONObject) {

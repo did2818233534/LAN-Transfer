@@ -161,7 +161,7 @@ class MainActivity: Activity() {
         }
         pendingView=state?.let { ChatPosition.read(it) }
         native.last?.let { native.display?.invoke(it) }
-        val external=state==null && intent.action==Intent.ACTION_VIEW
+        val external=state==null && intent.isIncoming()
         if (!native.startupHandled) {
             native.startupHandled = true
             if (!external || pairing.saved) pairing.connect() else native.startupHandled=false
@@ -170,14 +170,14 @@ class MainActivity: Activity() {
     }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent)
-        if (intent.action==Intent.ACTION_VIEW) receiveIntent(intent)
+        if (intent.isIncoming()) receiveIntent(intent)
     }
     private fun receiveIntent(request:Intent) {
         resetExit()
         popup?.dismiss()
         attachments.close()
         setIntent(Intent(this,MainActivity::class.java))
-        incoming.open(request.data)
+        incoming.open(request)
     }
     private var exitUntil = 0L
     private var exitHint: Toast? = null
