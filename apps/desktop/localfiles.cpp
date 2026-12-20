@@ -71,7 +71,14 @@ void Window::localAction(Text op,const Obj &m) {
         dialog.setWindowTitle(m["name"].toString());
         auto layout=new QVBoxLayout(&dialog);
         dialog.setWindowFlag(Qt::FramelessWindowHint);
-        const QRect area=screen()->availableGeometry();
+        // Use the actual maximized client area in Qt logical units. Some
+        // desktops report the work area in physical pixels under scaling.
+        const auto display=screen();
+        QRect area=display->availableGeometry().intersected(display->geometry());
+        if (area.isEmpty()) area=display->geometry();
+        if (isMaximized() || isFullScreen())
+            area=QRect(mapToGlobal(QPoint()),size());
+        dialog.setScreen(display);
         const QSize fit=image.size().scaled(area.size(),Qt::KeepAspectRatio).expandedTo({1,1});
         dialog.setFixedSize(fit);
         dialog.move(area.topLeft()+QPoint((area.width()-fit.width())/2,(area.height()-fit.height())/2));
