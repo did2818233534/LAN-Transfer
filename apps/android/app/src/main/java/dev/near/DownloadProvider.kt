@@ -14,7 +14,7 @@ import org.json.JSONObject
 private fun mime(name: String) = MimeTypeMap.getSingleton()
     .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
 
-fun Activity.openAttachment(message: JSONObject) {
+private fun Activity.attachmentUri(message: JSONObject): Uri {
     val name = message.getString("name")
     val source = message.getString("source")
     val uri = if (source.startsWith("content://")) Uri.parse(source) else {
@@ -23,6 +23,23 @@ fun Activity.openAttachment(message: JSONObject) {
             .appendPath(message.getString("id")).appendPath(name).build()
     }
     contentResolver.openFileDescriptor(uri, "r")?.close() ?: error("文件不可读")
+    return uri
+}
+
+fun Activity.sharePhoto(message: JSONObject) {
+    val uri=attachmentUri(message)
+    val send=Intent(Intent.ACTION_SEND).apply {
+        type=contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/*"
+        putExtra(Intent.EXTRA_STREAM,uri)
+        clipData=ClipData.newUri(contentResolver,message.getString("name"),uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    startActivity(Intent.createChooser(send,"分享图片"))
+}
+
+fun Activity.openAttachment(message: JSONObject) {
+    val name = message.getString("name")
+    val uri = attachmentUri(message)
     val view = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, mime(name) ?: contentResolver.getType(uri) ?: "*/*")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

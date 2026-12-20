@@ -89,7 +89,7 @@ class MainActivity: Activity() {
                         toast("文本已复制")
                     }
                     !m.has("source") -> toast("请先点右侧下载")
-                    m.isPhoto() -> showPhoto(m,io) { toast("无法查看图片") }
+                    m.isPhoto() -> showPhoto(m,io,::toast)
                     else -> runCatching { openAttachment(m) }.onFailure { toast("文件不可用或没有可用的应用") }
                 }
             }
@@ -253,10 +253,7 @@ class MainActivity: Activity() {
                     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("互传",current.optString("text")))
                     toast("文本已复制")
                 }
-                "photo" -> io.execute {
-                    runCatching { applicationContext.savePhoto(current) }
-                        .onSuccess { toast("已保存到相册") }.onFailure { toast("保存图片失败") }
-                }
+                "photo" -> savePhotoAsync(current,io,::toast)
                 "open" -> runCatching { openAttachment(current) }.onFailure { toast("文件不可用") }
                 "save" -> { exports=listOf(current);export() }
                 "delete" -> AlertDialog.Builder(this).setMessage("删除本机消息及私有副本？")
