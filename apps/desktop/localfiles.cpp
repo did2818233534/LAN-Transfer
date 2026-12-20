@@ -1,4 +1,6 @@
 #include "view.hpp"
+#include "popup.hpp"
+#include "controls.hpp"
 #include <QDesktopServices>
 #include <QPainter>
 #include <QScreen>
@@ -69,11 +71,13 @@ void Window::localAction(Text op,const Obj &m) {
         layout->setContentsMargins(0,0,0,0);
         layout->setSpacing(0);
         layout->addWidget(new PhotoCanvas(image),1);
-        auto row=new QHBoxLayout;
-        layout->addLayout(row);
-        row->setContentsMargins(8,4,8,4);
-        row->addStretch();
-        button(row,"复制图片",copy);
+        dialog.setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(&dialog,&QWidget::customContextMenuRequested,&dialog,[&dialog,copy](QPoint point) {
+            QMenu menu(&dialog);
+            menu.addAction(glyph("copy"),"复制图片\tCtrl+C",&dialog,copy);
+            stylePopup(menu);
+            menu.exec(dialog.mapToGlobal(point));
+        });
         connect(new QShortcut(QKeySequence::Copy,&dialog),&QShortcut::activated,&dialog,copy);
         dialog.exec();
         return;
