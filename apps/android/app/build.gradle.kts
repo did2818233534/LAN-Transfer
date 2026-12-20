@@ -14,8 +14,8 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.6.15"
+        versionCode = 24
+        versionName = "0.6.16"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

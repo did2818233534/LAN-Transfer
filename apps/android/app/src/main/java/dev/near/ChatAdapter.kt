@@ -70,7 +70,6 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
         }
         val pending = !mine && name.isNotEmpty() && !m.has("source") && !m.has("progress")
         val details = LinearLayout(ctx).apply { orientation=LinearLayout.VERTICAL }
-        val summary = label("",12,"#607482")
 
         var cardWidth = -2
         if(name.isEmpty()) {
@@ -105,39 +104,52 @@ class ChatAdapter(val ctx: Context, private val download: (String) -> Unit): Bas
                 val scale=minOf(minOf(limit-dp(24),dp(200)).toFloat()/image.width, dp(185).toFloat()/image.height)
                 val w=(image.width*scale).toInt().coerceAtLeast(1)
                 val h=(image.height*scale).toInt().coerceAtLeast(1)
-                cardWidth=maxOf(dp(120),w)+padding
-                details.addView(artwork(ImageView(ctx).apply {
-                    setImageBitmap(image)
-                    scaleType=ImageView.ScaleType.FIT_CENTER
-                }),LinearLayout.LayoutParams(maxOf(w,fileArea),maxOf(h,fileArea)).apply { gravity=Gravity.CENTER_HORIZONTAL; bottomMargin=dp(6) })
-            }
-            val room=cardWidth-padding-(if(image==null) fileArea+gap else 0)
-            details.addView(label(name,17,"#203943").apply {
-                includeFontPadding=false
-                maxLines=2
-                val first=paint.breakText(name,true,room.toFloat()-2,null)
-                if(first in 1 until name.length) {
-                    val rest=shorten(name.substring(first),paint,room.toFloat()-2)
-                    text=name.take(first)+"\n"+rest
+                cardWidth=w
+                bubble.background=null
+                bubble.setPadding(0,0,0,0)
+                bubble.outlineProvider=object:ViewOutlineProvider() {
+                    override fun getOutline(view:View,outline:Outline) {
+                        outline.setRoundRect(0,0,view.width,view.height,dp(12).toFloat())
+                    }
                 }
-                contentDescription=name
-            })
-            val size=android.text.format.Formatter.formatFileSize(ctx,m.optLong("size"))
-            val extra=when {
-                m.has("progress") -> "  ·  ${m.optInt("progress")}%"
-                mine && m.optBoolean("pending") -> "  ·  待投递"
-                mine && m.optLong("size")>104857600 -> "  ·  引用原件"
-                else -> ""
+                bubble.clipToOutline=true
+                if (chosen) bubble.foreground=GradientDrawable().apply {
+                    cornerRadius=dp(12).toFloat()
+                    setStroke(dp(2),tone("#16896F"))
+                }
+                bubble.addView(artwork(ImageView(ctx).apply {
+                    setImageBitmap(image)
+                    contentDescription=name
+                    scaleType=ImageView.ScaleType.FIT_CENTER
+                }),LinearLayout.LayoutParams(w,h))
+            } else {
+                val room=cardWidth-padding-fileArea-gap
+                details.addView(label(name,17,"#203943").apply {
+                    includeFontPadding=false
+                    maxLines=2
+                    val first=paint.breakText(name,true,room.toFloat()-2,null)
+                    if(first in 1 until name.length) {
+                        val rest=shorten(name.substring(first),paint,room.toFloat()-2)
+                        text=name.take(first)+"\n"+rest
+                    }
+                    contentDescription=name
+                })
+                val size=android.text.format.Formatter.formatFileSize(ctx,m.optLong("size"))
+                val extra=when {
+                    m.has("progress") -> "  ·  ${m.optInt("progress")}%"
+                    mine && m.optBoolean("pending") -> "  ·  待投递"
+                    mine && m.optLong("size")>104857600 -> "  ·  引用原件"
+                    else -> ""
+                }
+                val summary=label(size+extra,14,"#607482")
+                summary.includeFontPadding=false
+                summary.setPadding(0,dp(5),0,0)
+                details.addView(summary)
+                bubble.add(details,1f)
+                bubble.addView(artwork(FileIcon(ctx,name)), LinearLayout.LayoutParams(fileArea,fileArea).apply {
+                    leftMargin=gap
+                })
             }
-            summary.text=size+extra
-            summary.textSize=14f
-            summary.includeFontPadding=false
-            summary.setPadding(0,dp(5),0,0)
-            details.addView(summary)
-            bubble.add(details,1f)
-            if(image==null) bubble.addView(artwork(FileIcon(ctx,name)), LinearLayout.LayoutParams(fileArea,fileArea).apply {
-                leftMargin=gap
-            })
         }
         if (name.isEmpty()) bubble.add(details)
         val previous=if(i==0) 0L else rows[i-1].optLong("time")

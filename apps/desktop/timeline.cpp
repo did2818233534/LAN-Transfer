@@ -1,3 +1,5 @@
+#include <QPainter>
+#include <QPainterPath>
 #include "messageLinks.hpp"
 #include "conversationtime.hpp"
 #include "view.hpp"
@@ -147,11 +149,11 @@ void Window::render(Obj s) {
                     if (!multi) submit({{"op", "get"}, {"id", id}});
                 });
             };
-            auto title = label(name, 17, ink);
-            title->setWordWrap(false);
-            title->ensurePolished();
-            auto fm = title->fontMetrics();
             if (preview.isNull()) {
+                auto title = label(name, 17, ink);
+                title->setWordWrap(false);
+                title->ensurePolished();
+                auto fm = title->fontMetrics();
                 bubble->setFixedWidth(cardWidth);
                 title->setFixedWidth(room);
                 if (fm.horizontalAdvance(name) > room) {
@@ -164,26 +166,37 @@ void Window::render(Obj s) {
                 icon->setFixedSize(iconWidth, px(45));
                 overlay(icon);
                 card->addWidget(icon, 0, Qt::AlignVCenter);
+                title->setToolTip(name);
+                auto sizeText = QLocale().formattedDataSize(m["size"].toInteger());
+                if (m.contains("progress")) sizeText += Text("  ·  %1%").arg(m["progress"].toInt());
+                else if (mine && m["size"].toInteger() > 104857600) sizeText += "  ·  引用原件";
+                label(sizeText, 14, muted)->setMaximumWidth(room);
             } else {
-                auto image = preview.scaled(px(200), px(185), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                auto photo = new QLabel;
+                bubble->setProperty("photo",true);
+                bubble->setStyleSheet("QWidget#bubble {background:transparent;border:none;}"
+                                      "QWidget#bubble[chosen=true] {border:2px solid #23b698;border-radius:12px;}");
+                card->setContentsMargins(0,0,0,0);
+                const auto size=preview.size().scaled(px(200),px(185),Qt::KeepAspectRatio).expandedTo({1,1});
+                QPixmap image(size*devicePixelRatioF());
+                image.setDevicePixelRatio(devicePixelRatioF());
+                image.fill(Qt::transparent);
+                QPainter painter(&image);
+                painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+                QPainterPath path;
+                path.addRoundedRect(QRectF(QPointF(),size),px(12),px(12));
+                painter.setClipPath(path);
+                painter.drawPixmap(QRect(QPoint(),size),preview);
+                painter.end();
+                auto photo=new QLabel;
                 photo->setPixmap(image);
-                photo->setMinimumSize(px(32),px(32));
-                photo->setAlignment(Qt::AlignCenter);
+                photo->setAccessibleName(name);
                 overlay(photo);
-                room = qMax(px(120), image.width());
-                title->setText(shortName(name, fm, room));
-                details->insertWidget(0,photo,0,Qt::AlignCenter);
+                details->addWidget(photo);
                 card->addLayout(details);
             }
-            title->setToolTip(name);
-            auto sizeText = QLocale().formattedDataSize(m["size"].toInteger());
-            if (m.contains("progress")) sizeText += Text("  ·  %1%").arg(m["progress"].toInt());
-            else if (mine && m["size"].toInteger() > 104857600) sizeText += "  ·  引用原件";
-            label(sizeText, 14, muted)->setMaximumWidth(room);
         }
         bubble->setToolTip(Qt::convertFromPlainText(local.toString("yyyy-MM-dd HH:mm:ss") + "    " + tag));
-        if (mine && m["pending"].toBool()) caption(tag,Qt::AlignRight);
+        if (mine && m["pending"].toBool() && !bubble->property("photo").toBool()) caption(tag,Qt::AlignRight);
         if (name.isEmpty()) card->addLayout(details);
         h->addWidget(bubble);
         if (!mine)
