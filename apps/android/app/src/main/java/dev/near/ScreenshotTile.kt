@@ -8,8 +8,6 @@ import android.service.quicksettings.TileService
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.Toast
-import moe.shizuku.server.IShizukuService
-import rikka.shizuku.Shizuku
 import kotlin.concurrent.thread
 
 class ScreenshotTile:TileService() {
@@ -31,10 +29,6 @@ class ScreenshotTile:TileService() {
 class ScreenshotActivity:Activity() {
     private var started=false
     private var panel:SettingsDialog?=null
-    private val permission=Shizuku.OnRequestPermissionResultListener { code,result ->
-        if(code==42) stopWith(if(result==0) "已授权，请再次点互传截图" else "未授权，已取消截图")
-    }
-
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         if(state!=null) finish()
@@ -49,17 +43,7 @@ class ScreenshotActivity:Activity() {
             if(isDestroyed || isFinishing) return@postDelayed
             if(!hasWindowFocus() || getSystemService(KeyguardManager::class.java).isKeyguardLocked)
                 return@postDelayed finish()
-            runCatching {
-                when {
-                    !Shizuku.pingBinder() || Shizuku.getUid()!=2000 ->
-                        stopWith("请先通过无线调试启动 Shizuku")
-                    Shizuku.checkSelfPermission()!=0 -> {
-                        Shizuku.addRequestPermissionResultListener(permission)
-                        Shizuku.requestPermission(42)
-                    }
-                    else -> capture()
-                }
-            }.onFailure { stopWith("请检查 Shizuku 服务和授权") }
+            capture()
         },600)
     }
 
@@ -69,19 +53,11 @@ class ScreenshotActivity:Activity() {
     }
 
     private fun capture() = thread(name="single-screenshot") {
-        val bytes=runCatching {
-            val service=IShizukuService.Stub.asInterface(Shizuku.getBinder())
-            val process=service.newProcess(arrayOf("/system/bin/screencap","-p"),null,null)
-            try {
-                val png=ParcelFileDescriptor.AutoCloseInputStream(process.inputStream).use { it.readBytes() }
-                check(process.waitFor()==0)
-                png
-            } finally { runCatching { process.destroy() } }
-        }.getOrNull()
+        val bytes=runCatching { LocalAdb.screenshot(this) }.getOrNull()
         val bitmap=bytes?.let { BitmapFactory.decodeByteArray(it,0,it.size,BitmapFactory.Options().apply { inSampleSize=2 }) }
         runOnUiThread {
             if(isFinishing || isDestroyed) return@runOnUiThread
-            if(bitmap==null) return@runOnUiThread stopWith("截图失败，请检查 Shizuku")
+            if(bitmap==null) return@runOnUiThread stopWith("截图失败，请在互传设置中检查无线调试配对和连接端口")
             val dialog=SettingsDialog(this,"发送截图")
             panel=dialog
             dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -106,7 +82,6 @@ class ScreenshotActivity:Activity() {
     }
 
     override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(permission)
         panel?.dismiss()
         super.onDestroy()
     }

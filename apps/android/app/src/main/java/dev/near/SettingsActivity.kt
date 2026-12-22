@@ -98,6 +98,7 @@ class SettingsActivity:Activity() {
         row(if(pairing.saved) "更换配对码" else "设置配对码") { pairing.edit() }
         if(native.last?.optBoolean("active")!=true) row("手动连接") { pairing.manual() }
         section("界面")
+        if(android.os.Build.VERSION.SDK_INT>=30) row("无线 ADB 截图") { adbSettings() }
         row("外观",appearanceNames[appearance]) { appearanceDialog() }
         val scroll=ScrollView(this).apply {
             addView(body)

@@ -67,6 +67,8 @@ class Window : public QWidget {
     void render(Obj s);
     void attach(bool images);
     void localAction(Text op, const Obj &message);
+    void previewImage(const QImage &image,const QString &title);
+    void usbScreenshot(QPushButton *action);
     void sendFile(const Text &file);
     QListWidget *drafts = new QListWidget;
     bool pasteFiles();
