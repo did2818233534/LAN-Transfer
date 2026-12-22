@@ -13,22 +13,7 @@ class Attachments(private val ctx: Context, private val native: Native) {
     private val resolver = ctx.contentResolver
     private fun thumb(uri: Uri): String {
         if (resolver.getType(uri)?.startsWith("image/") != true) return ""
-        return thumbnail(ImageDecoder.createSource(resolver,uri))
-    }
-
-    fun postScreenshot(bytes:ByteArray) {
-        val file=File.createTempFile("import-", ".tmp",ctx.cacheDir)
-        try {
-            file.writeBytes(bytes)
-            val msg=Msg().put("op","post").put("name","Screenshot-${System.currentTimeMillis()}.png")
-                .put("size",bytes.size).put("source",file.path)
-                .put("thumb",thumbnail(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))))
-            native.submit(msg,file)
-        } catch(e:Exception) { file.delete(); throw e }
-    }
-
-    private fun thumbnail(source:ImageDecoder.Source):String {
-        val bitmap = ImageDecoder.decodeBitmap(source) { d, info, _ ->
+        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,uri)) { d, info, _ ->
             val size = maxOf(info.size.width,info.size.height)
             d.setTargetSampleSize(maxOf(1,(size+255)/256))
             d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

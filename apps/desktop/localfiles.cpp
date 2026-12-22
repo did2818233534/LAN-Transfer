@@ -68,7 +68,42 @@ void Window::localAction(Text op,const Obj &m) {
         if (image.isNull()) { info->setText("无法读取图片"); return; }
         auto copy=[image]{ QApplication::clipboard()->setImage(image); };
         if (op=="copyImage") { copy(); return; }
-        previewImage(image,m["name"].toString());
+        QDialog dialog(this);
+        dialog.setWindowTitle(m["name"].toString());
+        auto layout=new QVBoxLayout(&dialog);
+        dialog.setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint);
+        // Use the actual maximized client area in Qt logical units. Some
+        // desktops report the work area in physical pixels under scaling.
+        const auto display=screen();
+        QRect area=display->availableGeometry().intersected(display->geometry());
+        if (area.isEmpty()) area=display->geometry();
+        if (isMaximized() || isFullScreen())
+            area=QRect(mapToGlobal(QPoint()),size());
+        dialog.setScreen(display);
+        dialog.winId();
+        const auto fitWindow=[&dialog,area,source=image.size()] {
+            const auto margins=dialog.windowHandle()->frameMargins();
+            const QSize room=area.marginsRemoved(margins).size();
+            const QSize fit=source.scaled(room,Qt::KeepAspectRatio).expandedTo({1,1});
+            dialog.setFixedSize(fit);
+            dialog.move(area.topLeft()+QPoint((room.width()-fit.width())/2,(room.height()-fit.height())/2));
+        };
+        fitWindow();
+        // X11 decorations can be measured only after the window manager maps the dialog.
+        QTimer::singleShot(0,&dialog,fitWindow);
+        QTimer::singleShot(100,&dialog,fitWindow);
+        layout->setContentsMargins(0,0,0,0);
+        layout->setSpacing(0);
+        layout->addWidget(new PhotoCanvas(image),1);
+        dialog.setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(&dialog,&QWidget::customContextMenuRequested,&dialog,[&dialog,copy](QPoint point) {
+            QMenu menu(&dialog);
+            menu.addAction(glyph("copy"),"复制图片\tCtrl+C",&dialog,copy);
+            stylePopup(menu);
+            menu.exec(dialog.mapToGlobal(point));
+        });
+        connect(new QShortcut(QKeySequence::Copy,&dialog),&QShortcut::activated,&dialog,copy);
+        dialog.exec();
         return;
     }
     auto path=namedPath(m,op=="delete");
@@ -83,44 +118,4 @@ void Window::localAction(Text op,const Obj &m) {
         if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
             info->setText("无法打开，请检查默认应用");
     }
-}
-
-void Window::previewImage(const QImage &image,const QString &title) {
-    auto copy=[image]{ QApplication::clipboard()->setImage(image); };
-    QDialog dialog(this);
-    dialog.setWindowTitle(title);
-    auto layout=new QVBoxLayout(&dialog);
-    dialog.setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint);
-    // Use the actual maximized client area in Qt logical units. Some
-    // desktops report the work area in physical pixels under scaling.
-    const auto display=screen();
-    QRect area=display->availableGeometry().intersected(display->geometry());
-    if (area.isEmpty()) area=display->geometry();
-    if (isMaximized() || isFullScreen())
-        area=QRect(mapToGlobal(QPoint()),size());
-    dialog.setScreen(display);
-    dialog.winId();
-    const auto fitWindow=[&dialog,area,source=image.size()] {
-        const auto margins=dialog.windowHandle()->frameMargins();
-        const QSize room=area.marginsRemoved(margins).size();
-        const QSize fit=source.scaled(room,Qt::KeepAspectRatio).expandedTo({1,1});
-        dialog.setFixedSize(fit);
-        dialog.move(area.topLeft()+QPoint((room.width()-fit.width())/2,(room.height()-fit.height())/2));
-    };
-    fitWindow();
-    // X11 decorations can be measured only after the window manager maps the dialog.
-    QTimer::singleShot(0,&dialog,fitWindow);
-    QTimer::singleShot(100,&dialog,fitWindow);
-    layout->setContentsMargins(0,0,0,0);
-    layout->setSpacing(0);
-    layout->addWidget(new PhotoCanvas(image),1);
-    dialog.setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(&dialog,&QWidget::customContextMenuRequested,&dialog,[&dialog,copy](QPoint point) {
-        QMenu menu(&dialog);
-        menu.addAction(glyph("copy"),"复制图片\tCtrl+C",&dialog,copy);
-        stylePopup(menu);
-        menu.exec(dialog.mapToGlobal(point));
-    });
-    connect(new QShortcut(QKeySequence::Copy,&dialog),&QShortcut::activated,&dialog,copy);
-    dialog.exec();
 }

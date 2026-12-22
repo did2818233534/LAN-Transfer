@@ -31,7 +31,6 @@ class ControlIcon final : public QIconEngine {
     }
     QPixmap pixmap(const QSize &size, QIcon::Mode, QIcon::State) override {
         auto data = svg;
-        data.replace("#FFFFFFFF","#284450");
         if (darkMode()) data.replace("#284450","#dae5ed").replace("#C43D46","#ff929b");
         QBuffer buffer(&data);
         buffer.open(QIODevice::ReadOnly);
